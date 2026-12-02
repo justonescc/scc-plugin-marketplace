@@ -101,6 +101,7 @@ description: Use when the user asks to run existing Playwright E2E tests, create
 5. 定位模块：读 `<views_root>/<域>/` 的 index.vue 与共享组件，记下路由 URL（hash 模式，`#/xxx`；history 模式按项目 config 的 traps_extra）和菜单路径。
 6. **联动资产新鲜度**（仅生成新模式）：`<e2e_root>/<test_dir>/<模块>/linkage.map.md` 若已存在，检查其头部「模块信息」里的后端 Service 文件与 PRD 版本是否仍是当前版本（后端大改/PRD 换版 → 重跑 Phase 0 增量更新；未变 → 直接复用，跳过 Phase 0）。
 7. **环境健康**（跑测试模式）：测试环境慢窗口（API 单请求超过 `health_check.slow_threshold_ms` / 页面卡加载）会让全量连环超时——先 curl 探 `health_check.url` 延迟，异常时告知用户择时重跑或加 `--retries=2`，不要盲目归因为用例缺陷。
+8. **playwright-test MCP 可用性**（生成新模式与 Heal 模式必做；「跑现有不修」可跳过）：planner / generator / healer 的 `tools:` 全部依赖 `mcp__playwright-test__*`（Playwright 自带 test-runner MCP，用户级注册，插件不内置）。先看当前会话工具列表里有没有 `mcp__playwright-test__browser_navigate`；没有 → `claude mcp list 2>/dev/null | grep -E '^playwright-test:'`：有输出（已注册）→ 当前会话未加载，**提示用户重启 Claude Code 后再跑**；无输出 → 提示 `claude mcp add -s user playwright-test -- npx playwright run-test-mcp-server` 后重启。两种情况都**停止，不要降级成纯看代码生成**——没有真浏览器验证，反绿化五禁令形同虚设。
 
 ## Phase 0 — Linkage Miner（playwright-linkage-miner 代理，仅生成新模式且资产缺失/过期时）
 

@@ -8,7 +8,7 @@
     {
       "name": "wl-e2e",
       "source": "./plugins/wl-e2e",
-      "description": "Playwright E2E 测试流水线:Linkage Miner → Planner → Generator → Healer 四代理串行,含 /wl-e2e:init 项目初始化与三层配置;支持 e2e_root 独立子目录布局(monorepo / 前端锁 Node 14)"
+      "description": "Playwright E2E 测试流水线:Linkage Miner → Planner → Generator → Healer 四代理串行,含 /wl-e2e:init 项目初始化与三层配置;支持 e2e_root 独立子目录布局(monorepo / 前端锁 Node 14);依赖 playwright-test MCP(Playwright 自带,init 自动探测)"
     },
     {
       "name": "wechat-publisher",

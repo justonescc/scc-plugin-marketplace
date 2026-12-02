@@ -2,6 +2,22 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
+## [0.2.1] — 2026-12-02
+
+### 新增
+
+- **`playwright-test` MCP 前置探测**：planner / generator / healer 三个代理的 `tools:` 依赖 `mcp__playwright-test__*`
+  （Playwright 自带的 test-runner MCP，`npx playwright run-test-mcp-server`），插件不内置、需用户级注册——此前
+  `/wl-e2e:init` 与 skill Pre-flight 都不检查，缺 MCP 时子代理静默失去浏览器能力，生成的 spec 未经真实验证。现：
+  - `/wl-e2e:init` Step 1 新增第 11 条（`claude mcp list` 探测注册与连通状态，只探测不安装）；Step 5 汇总按
+    「未注册 / 已注册未连通 / 已就绪」三态给出对应动作（安装命令 / 排查提示 / 无）
+  - skill Pre-flight 新增第 8 条（仅生成新模式与 Heal 模式）：会话内无 `mcp__playwright-test__*` 时先查注册状态，
+    未注册或未加载一律停止并提示，**禁止降级为纯看代码生成**
+  - 安装命令固定为 `claude mcp add -s user playwright-test -- npx playwright run-test-mcp-server`（走全局 `playwright`
+    bin，与本机 chromium 缓存匹配；不要换成 `npx @playwright/mcp@latest`——那是浏览器自动化 MCP，没有
+    `generator_*` / `planner_*` 工具；也不要 `npx playwright@latest`，会拉新版触发浏览器下载）
+- marketplace.json 的 wl-e2e 描述补「依赖 playwright-test MCP（init 自动探测）」。
+
 ## [0.2.0] — 2026-12-02
 
 来源：维运通 monorepo 试点（Vue 2.7 + element-ui 2.15 + vxe-table + qiankun 管理后台 / 芋道 Java 后端同仓，

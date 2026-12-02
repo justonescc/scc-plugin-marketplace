@@ -25,6 +25,7 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构 → 决
    - **既有 E2E 目录**：已有 `e2e/` 或 `tests/e2e/` 带 package.json → 沿用
    - 以上任一命中 → 推荐 `e2e_root: e2e`（或既有目录名）；单体仓、Node ≥18、无冲突 → 推荐 `"."`
 10. **本机 Node ≥18 可用性**：`node -v`；若当前 <18，记下 `~/.nvm/versions/node/` 下可用的 ≥18 版本（如 v20.x），冒烟指引里写明 `nvm use 20`
+11. **playwright-test MCP（流水线前置，只探测不安装）**：planner / generator / healer 三个代理的 `tools:` 依赖 `mcp__playwright-test__*`（Playwright 自带的 test-runner MCP，插件不内置，需用户级注册）；缺了它子代理会静默失去浏览器能力，生成的 spec 没经过真实验证。探测：`claude mcp list 2>/dev/null | grep -E '^playwright-test:'`——`✔ Connected` → 记「已就绪」；`✘ Failed` → 记「已注册未连通」（核对启动命令是否为 `npx playwright run-test-mcp-server`）；无输出 → 记「未注册」。安装命令留给 Step 5 提示：`claude mcp add -s user playwright-test -- npx playwright run-test-mcp-server`（走全局 `playwright` bin，与本机 chromium 缓存匹配；**不要**换成 `npx @playwright/mcp@latest` 或 `npx playwright@latest`——前者是浏览器自动化 MCP，没有 `generator_*` / `planner_*` 工具；后者会拉新版触发浏览器下载）
 
 ## Step 2 — AskUserQuestion（拿探测结果让用户确认）
 
@@ -92,5 +93,5 @@ npm run e2e:report        # HTML 报告在 <R>/playwright-report/
 - **目录树**：列出本次生成的全部文件及其入库状态（入库 vs 已 ignore），标明根目录留下了什么（独立子目录布局下应只有 `.claude/playwright-test.config.yaml`）
 - **怎么进入使用**：`cd <R>` → `npm run e2e -- <模块>`；agent 命令形态 `cd <R> && <PKG> playwright test <test_dir>/<模块>`；Node ≥18 要求与 `pree2e` 守卫
 - **运行产物位置**：`<R>/<test_dir>/<模块>/test-results/`（按模块落盘）、`<R>/playwright-report/`；Playwright 每次运行开始会清空各 project 的 test-results
-- 跳过了哪些（已存在）、用户还需做什么（填凭据 / 跑冒烟 / 补滑块实现 / 删掉与 e2e 冲突的根 `.nvmrc`）
+- 跳过了哪些（已存在）、用户还需做什么（填凭据 / 跑冒烟 / 补滑块实现 / 删掉与 e2e 冲突的根 `.nvmrc`）；**playwright-test MCP 状态**按 Step 1 第 11 条三态给动作：未注册 → 贴安装命令 `claude mcp add -s user playwright-test -- npx playwright run-test-mcp-server`，装完重启 Claude Code；已注册未连通 → 贴 `claude mcp list` 的报错，核对启动命令是否为 `npx playwright run-test-mcp-server`、`npx --no-install playwright --version` 能否在全局找到；已就绪 → 一句「MCP 已就绪」
 - config 三层优先级一句话（会话内覆盖 > 项目 config > 插件默认）；提醒后续调路径直接编辑 `.claude/playwright-test.config.yaml`，无需重新 init
