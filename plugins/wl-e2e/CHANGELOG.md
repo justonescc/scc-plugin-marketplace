@@ -12,6 +12,10 @@
 - **MCP 影响面写轻了**：0.2.2 只说 user 级注册在子目录布局下 `test_list` / `test_run` 不可用。实测 `browser_navigate` 直接报 `Must setup test`——`browser_*` 必须先 `*_setup_page`，而 setup 依赖 config 的 project / testDir，所以**代理的整条浏览器链路都不可用**。SKILL Pre-flight 第 8 条、known-traps、README 措辞改准。
 - **项目根布局下 init 会动前端自己的 TypeScript 版本**：0.2.2 写的是把 `@types/node` / `typescript` 加到根 package.json devDependencies，若项目已有会改写其版本范围。改为只补缺的，已存在不动。
 
+### 变更
+
+- **MCP 注册默认项目级，两种布局统一**：init 在项目根生成 `.mcp.json`（本地 `@playwright/test/cli.js` + `--config`，随仓库入库），项目根布局不再走 user 级 `claude mcp add`；user 级 `npx playwright run-test-mcp-server` 在任何布局都不推荐（cwd 是项目根、跟全局 playwright 版本走），本机已有的同名 user 级注册建议 `claude mcp remove playwright-test -s user`。不再依赖「项目级覆盖同名 user 级」的 scope 优先级假设。全局 playwright 不再是必需项（仅作 init 锁版本的提示来源）。
+
 ### 已验证
 
 - 国内镜像 `https://cdn.npmmirror.com/binaries/playwright` 对 1.60 的 cft 构建路径（chrome / headless-shell mac-arm64）返回 200，0.2.2 写入的下载镜像提示有效。

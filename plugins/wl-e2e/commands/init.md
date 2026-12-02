@@ -19,17 +19,17 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
    - **绝不在 <18 下跑 playwright**：只报 `firstError ??=` 语法错误看不出原因，`pree2e` 守卫也不覆盖 `npm exec` / `npx`。探不到任何 ≥18 → Step 3 开头停止并贴安装命令，装完重跑 init（已生成文件不覆盖，可放心重跑）
 
 2. **`@playwright/test` 版本来源 `<PW_VER>`**（精确锁版本，三级兜底）：
-   - ① 有全局 playwright（`command -v playwright && playwright --version`）→ 用它的版本：user 级 MCP 走 `npx playwright` 用的就是这份，浏览器 revision 天然一致
+   - ① 有全局 playwright（`command -v playwright && playwright --version`）→ 用它的版本（仅作版本来源，全局 playwright 不是必需项——MCP 默认项目级，用 e2e 本地 playwright 启动）
    - ② 无全局、但本地有 chromium 缓存想复用 → 用 `npx -y playwright@<候选版本> install chromium --dry-run | grep -oE 'chromium v[0-9]+'` 核对 revision 是否与本地目录一致（已知映射：chromium-1223 ↔ 1.60.0）
    - ③ 都没有 → `npm view @playwright/test version` 取 latest（全新机器反正要下载浏览器，不存在「触发下载」的问题）
    - 原则：**有①/②可用时不要盲装 latest 触发浏览器下载**；③是兜底不是首选
 
 3. **浏览器缓存**：探 `PLAYWRIGHT_BROWSERS_PATH` → mac `$HOME/Library/Caches/ms-playwright` → Linux `$HOME/.cache/ms-playwright` → Windows `%USERPROFILE%\AppData\Local\ms-playwright`，记下已有哪些 `chromium-<rev>` **和** `chromium_headless_shell-<rev>`；有 `<PW_VER>` 后 `npx -y playwright@<PW_VER> install chromium --dry-run` 记下 pinned revision（该命令同时列出 ffmpeg，**ffmpeg 缺失不影响启动，已实测，无需处理**）。四分支：pinned chromium 已在 → 直接用；只有完整 chromium 没有 headless shell → 模板已用 `channel: 'chromium'` 让无头走完整版，**不要下载**；只有 headless shell → 完整版要下载（默认有头模式需要）；一个都没有 → 提示首次跑会下载（约 150-300 MB），**国内网络先给镜像** `export PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright`（只在下载那一步需要）
 
-4. **playwright-test MCP**（流水线前置，只探测不安装；**注册 ≠ 可用**）：
-   - 注册状态：`claude mcp list 2>/dev/null | grep -E '^playwright-test:'`——`✔ Connected` / `✘ Failed` / 无输出；`claude` 不在 Bash 的 PATH 时回退读 `~/.claude.json` 的 `mcpServers.playwright-test`（user 级）与项目根 `.mcp.json` 的 `mcpServers.playwright-test`（项目级）
-   - 注册形态：user 级 `npx playwright run-test-mcp-server` / 项目级 / 未注册，记下来
-   - **可用性不在这一步判定**：user 级注册的 cwd 是项目根，在独立子目录布局下 `test_list` / `test_run` 必然不可用（原因见 Step 3 第 2 条），统一等 Step 3 装完依赖后在 e2e_root 下实测，Step 5 据此给动作
+4. **playwright-test MCP**（流水线前置；**本插件一律项目级注册**，由 Step 3 生成项目根 `.mcp.json`，两种布局都一样；只探测不安装，**注册 ≠ 可用**）：
+   - 项目根 `.mcp.json` 是否已有 `mcpServers.playwright-test`，形态是否为本地 cli + `--config`（不是 → 记「已有但不达标」）
+   - `~/.claude.json` 的 `mcpServers.playwright-test` 是否存在同名 user 级注册（有 → 记下来，Step 5 建议删除，不要留两份）；`claude mcp list` 只作辅助（`claude` 不在 Bash 的 PATH 时跳过，不影响结论）
+   - **可用性不在这一步判定**：统一等 Step 3 装完依赖后在 e2e_root 下实测，Step 5 据此给动作
 
 ### B. 项目结构
 
@@ -93,7 +93,7 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
    - **`<R>/.env.e2e.local`**：按插件 `references/env-local-template.env` 生成（占位符：`<base_url>` / `<login.url>` / `<pw_ver>` / `<rev>` / `<browser.note>` / `<login.fields.order>` / `<tenant.note>`；非多租户项目删掉 `E2E_TENANT=` 行；值留空，提示用户自行填写）
    - **登录 fixture 与 spec**：`frontend.fixtures_auth` 为空且无现成 auth spec → fixture 按插件 `references/auth-fixture-template.ts` 生成 `<R>/<test_dir>/fixtures/auth.ts`（占位符替换为 config 值；`<e2e_root.from_fixtures>` 填 fixtures 目录到 e2e_root 的相对路径，test_dir 为 `.` 时是 `..`、`tests/e2e` 时是 `../..`；错误提示节点按 ui_lib 调整；滑块/验证码段留骨架并注明「参照项目内已有实现补全」）；login spec 按插件 `references/login-spec-template.ts` 生成 `<R>/<test_dir>/auth/login.spec.ts`（`<fixtures.auth.import>` 填 auth 目录到 fixtures 的相对导入，test_dir 为 `.` 时是 `../fixtures/auth`、`tests/e2e` 时是 `../fixtures/auth`）
    - 写完 config 后回填 `frontend.fixtures_auth: <test_dir>/fixtures/auth.ts`
-   - **★ `<项目根>/.mcp.json`（项目级，入库；已有则跳过）**——让 MCP 用 e2e 本地 playwright + 本目录 config：
+   - **★ `<项目根>/.mcp.json`（项目级，入库；两种布局都生成，已有则跳过）**——让 MCP 用 e2e 本地 playwright + 本目录 config（本插件 MCP 一律项目级，不走 user 级 `claude mcp add`）：
      ```json
      {
        "mcpServers": {
@@ -104,7 +104,7 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
        }
      }
      ```
-     为什么必须这样：MCP 进程的 cwd 是项目根。user 级 `npx playwright run-test-mcp-server` 在根找不到 config：代理的 `browser_*` 必须先 `*_setup_page`（依赖 config 的 project / testDir），没有 config 整条浏览器链路不可用（实测 `browser_navigate` 报 `Must setup test`）；`test_list` / `test_run` 还会把整个仓库其它 `*.spec.ts`（vitest 等）全扫进来报错，且 e2e 本地 `@playwright/test` 与全局 loader 是两份实例，报 `did not expect test.use() to be called here`，**实测 0 tests；加 `--config` 也不行**。唯一可用形态是用 e2e 本地 cli（实测可列出测试）。服务器名必须叫 `playwright-test`（代理的 `tools:` 按 `mcp__playwright-test__*` 引用）；项目级优先于同名 user 级；首次打开 Claude Code 会请求批准该项目 MCP
+     为什么必须这样：MCP 进程的 cwd 是项目根。user 级 `npx playwright run-test-mcp-server` 在根找不到 config：代理的 `browser_*` 必须先 `*_setup_page`（依赖 config 的 project / testDir），没有 config 整条浏览器链路不可用（实测 `browser_navigate` 报 `Must setup test`）；`test_list` / `test_run` 还会把整个仓库其它 `*.spec.ts`（vitest 等）全扫进来报错，且 e2e 本地 `@playwright/test` 与全局 loader 是两份实例，报 `did not expect test.use() to be called here`，**实测 0 tests；加 `--config` 也不行**。唯一可用形态是用 e2e 本地 cli（实测可列出测试）。服务器名必须叫 `playwright-test`（代理的 `tools:` 按 `mcp__playwright-test__*` 引用）；本机若有同名 user 级注册，Step 5 建议删除，不要留两份；首次打开 Claude Code 会请求批准该项目 MCP
    - **安装与验证（无条件执行，不管上面文件是否本次生成）**：
      ```bash
      cd <R> && npm install --no-audit --no-fund     # 慢/失败可加 --registry=https://registry.npmmirror.com
@@ -112,7 +112,7 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
      ```
      浏览器按 Step 1 A3 判断，不在这里装。`--list` 验证的是「依赖装好、config 与 spec 可编译」，不跑浏览器
 
-3. **项目根布局（e2e_root = "."）**：`.env.e2e.local` 同模板在根；`.gitignore` 追加缺失项（`.env.e2e.local`、`<test_dir>/.auth/`、`test-results/`、`playwright-report/`）；根 package.json devDependencies **只补缺的**：`@playwright/test@<PW_VER>` 锁版本新增；`@types/node` / `typescript` **已存在则不动**（版本以项目为准，别把前端自己的 TS 升级了），缺失才加（`@types/node@<Node 主版本>`、`typescript@^5`）；`playwright.config.ts` 同一模板生成到根；`tsconfig.json` 无则按上面生成（已有则不动）；fixture / login spec 同模板，`<e2e_root.from_fixtures>` 按 test_dir 深度填；**MCP**：user 级 `npx playwright run-test-mcp-server` 即适用（cwd = 项目根有 config），不需要 `.mcp.json`；同样无条件 `npm install` + `--list` 验证
+3. **项目根布局（e2e_root = "."）**：`.env.e2e.local` 同模板在根；`.gitignore` 追加缺失项（`.env.e2e.local`、`<test_dir>/.auth/`、`test-results/`、`playwright-report/`）；根 package.json devDependencies **只补缺的**：`@playwright/test@<PW_VER>` 锁版本新增；`@types/node` / `typescript` **已存在则不动**（版本以项目为准，别把前端自己的 TS 升级了），缺失才加（`@types/node@<Node 主版本>`、`typescript@^5`）；`playwright.config.ts` 同一模板生成到根；`tsconfig.json` 无则按上面生成（已有则不动）；fixture / login spec 同模板，`<e2e_root.from_fixtures>` 按 test_dir 深度填；**MCP**：同样生成项目根 `.mcp.json`（`command: "node"`，`args: ["node_modules/@playwright/test/cli.js", "run-test-mcp-server", "--config", "playwright.config.ts"]`），不走 user 级注册；同样无条件 `npm install` + `--list` 验证
 
 ## Step 4 — 冒烟指引（生成完给用户可复制的命令清单）
 
@@ -145,8 +145,8 @@ npm run e2e:report        # HTML 报告在 <R>/playwright-report/
 - **怎么进入使用**：`cd <R>` → `npm run e2e -- <模块>`；agent 命令形态 `cd <R> && <PKG> playwright test <test_dir>/<模块>`；Node ≥18 要求与 `pree2e` 守卫
 - **运行产物位置**：`<R>/<test_dir>/<模块>/test-results/`（按模块落盘）、`<R>/playwright-report/`；Playwright 每次运行开始会清空各 project 的 test-results
 - **跳过了哪些（已存在）/ 不达标项与补丁**（按 Step 3 开头的规则逐条列）
-- **★ MCP 状态按 Step 3 实测给动作**（不是看 `claude mcp list` 的 Connected）：
-  - 独立子目录布局：已生成项目级 `.mcp.json` 且 `test_list` 能列出测试 → 「重启 Claude Code，批准项目 MCP 后即可用」（user 级同名注册会被项目级覆盖，无需删除）；`test_list` 失败 → 贴失败输出，核对 `.mcp.json` 的 args 是否为本地 cli + `--config`、`<R>/node_modules/@playwright/test/cli.js` 是否存在
-  - 项目根布局 + 已注册 Connected → 「MCP 已就绪」；已注册未连通 → 贴 `claude mcp list` 的报错，核对启动命令是否为 `npx playwright run-test-mcp-server`、`npx --no-install playwright --version` 能否在全局找到；未注册 → 贴 `claude mcp add -s user playwright-test -- npx playwright run-test-mcp-server`（**不要**换成 `npx @playwright/mcp@latest`——没有 `generator_*` / `planner_*` 工具；也不要 `npx playwright@latest`——会拉新版触发浏览器下载），装完重启 Claude Code
-- **新机器剩余手动步骤**（按本次探测逐条列，没有的不列）：装 Node 20（若 Step 3 停在此处）/ `npm i -g playwright@<PW_VER>`（可选，让 user 级 MCP 与项目同版，不装浏览器）/ 下载浏览器（含镜像命令）/ 填凭据 / 起被测环境 / 跑冒烟 / 补滑块或 SSO fixture / 重启 Claude Code 批准 MCP / 删掉与 e2e 冲突的根 `.nvmrc`
+- **★ MCP 状态按 Step 3 实测给动作**（两种布局统一，项目级；不是看 `claude mcp list` 的 Connected）：
+  - 项目级 `.mcp.json` 已生成且 e2e_root 下 `test_list` 能列出测试 → 「重启 Claude Code，批准项目 MCP 后即可用」；`test_list` 失败 → 贴失败输出，核对 `.mcp.json` 的 args 是否为本地 cli + `--config`、`<R>/node_modules/@playwright/test/cli.js` 是否存在
+  - 本机存在同名 user 级注册（Step 1 A4）→ 贴 `claude mcp remove playwright-test -s user`，说明「不要留两份；user 级在任何布局下都不推荐」；**不要**再给 `claude mcp add -s user` 命令，也不要换成 `npx @playwright/mcp@latest`（没有 `generator_*` / `planner_*` 工具）
+- **新机器剩余手动步骤**（按本次探测逐条列，没有的不列）：装 Node 20（若 Step 3 停在此处）/ 下载浏览器（含镜像命令）/ 填凭据 / 起被测环境 / 跑冒烟 / 补滑块或 SSO fixture / 删除本机同名 user 级 MCP 注册（若有）/ 重启 Claude Code 批准项目 MCP / 删掉与 e2e 冲突的根 `.nvmrc`
 - config 三层优先级一句话（会话内覆盖 > 项目 config > 插件默认）；提醒后续调路径直接编辑 `.claude/playwright-test.config.yaml`，无需重新 init

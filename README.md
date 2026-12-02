@@ -32,25 +32,28 @@ nvm install 20 && nvm use 20 && node -v          # 无 nvm：brew install node@2
 /plugin marketplace add justonescc/scc-plugin-marketplace
 /plugin install wl-e2e@scc-plugin-marketplace
 
-# 3.（可选）全局 playwright，与项目锁同版本、不装浏览器；让 user 级 MCP 的 `npx playwright` 不去拉 latest
-npm i -g playwright@1.60.0 && playwright --version
+# 3. 不需要全局 playwright：MCP 默认项目级，用 e2e 工程里锁定的 @playwright/test 启动（有全局的只作 init 锁版本的提示来源）
 
 # 4. 在业务项目里初始化（探测本机环境 + 项目结构，缺什么生成什么，已有文件不覆盖）
 /wl-e2e:init
-#    独立子目录布局（monorepo / 前端锁 Node 14）会生成项目级 .mcp.json 并 npm install；
+#    两种布局都会生成项目级 .mcp.json 并 npm install + 验证；
 #    需要下载浏览器时国内先 export PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright
 
 # 5. 重启 Claude Code（子目录布局需批准项目 MCP；user 级 MCP 也是重启后加载）
 ```
 
-**B. MCP 注册（按布局二选一）**
+**B. MCP 注册——默认项目级，不用手动注册**
 
-- **独立子目录布局**（`e2e_root: e2e/`，init 对 monorepo 的推荐）：**不要**依赖 user 级注册。init 会在项目根生成 `.mcp.json`，用 e2e 本地 playwright 启动（`node e2e/node_modules/@playwright/test/cli.js run-test-mcp-server --config e2e/playwright.config.ts`）。user 级 `npx playwright run-test-mcp-server` 的 cwd 是项目根、没有 config：代理的 `browser_*` 必须先 `*_setup_page`（依赖 config），实测 `browser_navigate` 直接报 `Must setup test`；`test_list` / `test_run` 还会扫到整仓其它 spec 并报 `did not expect test.use()`（0 tests），`--config` 也救不了。
-- **项目根布局**（`e2e_root: "."`）：user 级一次性注册即可：
+`/wl-e2e:init` 会在**项目根**生成 `.mcp.json`（两种布局都是，随仓库入库，同事 clone 即可用），用 e2e 工程里锁定的本地 playwright 启动：
 
-```bash
-claude mcp add playwright-test -s user -- npx playwright run-test-mcp-server
+```json
+{ "mcpServers": { "playwright-test": { "command": "node",
+    "args": ["e2e/node_modules/@playwright/test/cli.js", "run-test-mcp-server", "--config", "e2e/playwright.config.ts"] } } }
 ```
+
+（项目根布局路径为 `node_modules/@playwright/test/cli.js` + `playwright.config.ts`。）重启 Claude Code 时批准该项目 MCP 即可。
+
+**不要用 user 级 `claude mcp add ... npx playwright run-test-mcp-server`**：它的 cwd 是项目根、跟全局 playwright 版本走——子目录布局下没有 config，代理的 `browser_*` 必须先 `*_setup_page`（依赖 config），实测 `browser_navigate` 直接报 `Must setup test`，`test_list` / `test_run` 扫到整仓其它 spec 并报 `did not expect test.use()`（0 tests），`--config` 也救不了；根布局下能跑但版本与项目锁的不一致。本机以前注册过 user 级同名 MCP 的，删掉它：`claude mcp remove playwright-test -s user`。
 
 MCP 名字必须叫 `playwright-test`（四个 agent 的 `tools:` 按 `mcp__playwright-test__*` 引用），是 Playwright Test 自带的 `run-test-mcp-server`，**不是** `@playwright/mcp`（官方 playwright 插件替代不了，没有 `generator_*` / `planner_*` 工具）。
 
