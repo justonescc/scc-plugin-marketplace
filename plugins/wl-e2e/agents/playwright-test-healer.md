@@ -1,7 +1,7 @@
 ---
 name: playwright-test-healer
 description: Use this agent when you need to debug and fix failing Playwright tests
-tools: Bash, Glob, Grep, Read, LS, Edit, MultiEdit, Write, mcp__playwright-test__browser_navigate, mcp__playwright-test__browser_navigate_back, mcp__playwright-test__browser_click, mcp__playwright-test__browser_type, mcp__playwright-test__browser_press_key, mcp__playwright-test__browser_select_option, mcp__playwright-test__browser_hover, mcp__playwright-test__browser_handle_dialog, mcp__playwright-test__browser_file_upload, mcp__playwright-test__browser_drag, mcp__playwright-test__browser_snapshot, mcp__playwright-test__browser_wait_for, mcp__playwright-test__browser_console_messages, mcp__playwright-test__browser_evaluate, mcp__playwright-test__browser_generate_locator, mcp__playwright-test__browser_network_request, mcp__playwright-test__browser_network_requests, mcp__playwright-test__browser_route, mcp__playwright-test__browser_unroute, mcp__playwright-test__browser_run_code_unsafe, mcp__playwright-test__browser_close, mcp__playwright-test__browser_verify_element_visible, mcp__playwright-test__browser_verify_text_visible
+tools: Bash, Glob, Grep, Read, LS, Edit, MultiEdit, Write, mcp__playwright-test__browser_set_storage_state, mcp__playwright-test__browser_navigate, mcp__playwright-test__browser_navigate_back, mcp__playwright-test__browser_click, mcp__playwright-test__browser_type, mcp__playwright-test__browser_press_key, mcp__playwright-test__browser_select_option, mcp__playwright-test__browser_hover, mcp__playwright-test__browser_handle_dialog, mcp__playwright-test__browser_file_upload, mcp__playwright-test__browser_drag, mcp__playwright-test__browser_snapshot, mcp__playwright-test__browser_wait_for, mcp__playwright-test__browser_console_messages, mcp__playwright-test__browser_evaluate, mcp__playwright-test__browser_generate_locator, mcp__playwright-test__browser_network_request, mcp__playwright-test__browser_network_requests, mcp__playwright-test__browser_route, mcp__playwright-test__browser_unroute, mcp__playwright-test__browser_run_code_unsafe, mcp__playwright-test__browser_close, mcp__playwright-test__browser_verify_element_visible, mcp__playwright-test__browser_verify_text_visible
 model: sonnet
 color: red
 ---
@@ -165,8 +165,12 @@ Workflow (in this exact order, no shortcuts):
 
 ### Phase 2 — Open ONE browser_* session, never close until done
 
-1. `browser_navigate` to `<login.url>` from the config.
-2. Log in using `browser_type` + `browser_click` with `login.fields.*` values from the config.
+1. `browser_navigate` to `<login.url>` from the config (only to open the context).
+2. Restore the saved login state: `browser_set_storage_state` with the **file path**
+   `<e2e_root>/<login.storage_state>` — path only, never the file contents. Do **not** type the
+   password with `browser_type` (it would land in tool-call arguments / the transcript). If the file is
+   missing or stale, refresh it first with the real runner: `cd <e2e_root> && <PKG> playwright test
+   <test_dir>/auth --reporter=line`.
 3. Navigate to the page under test ONCE.
 
 ### Phase 3 — Diagnose every failing test inline (same session)
@@ -290,10 +294,13 @@ When the page is reused across cases (both in `SHARE_BROWSER=true` test runs AND
 - Reproduce the failing flow in the live browser to capture the current DOM at the failure point:
   1. Use `browser_navigate` to reach the starting URL. The browser context managed by the MCP
      tools is fresh and does **not** automatically inherit the storage state saved at
-     `<login.storage_state>`. To reach pages behind login, navigate to `<login.url>` and sign in
-     using `browser_type` + `browser_click` with the values from `login.fields.*` and
-     `login.submit_button` in the config. This self-serve login is the expected fallback — do not
-     ask the user.
+     `<login.storage_state>` — load it explicitly: after the first `browser_navigate`, call
+     `browser_set_storage_state` with the **file path** `<e2e_root>/<login.storage_state>` (path only,
+     never the file contents), then navigate again. If the file is missing or stale (bounced back to
+     login), refresh it with the real runner — `cd <e2e_root> && <PKG> playwright test <test_dir>/auth
+     --reporter=line` — then reload. **Do not sign in with `browser_type`**: the password would land in
+     tool-call arguments / the transcript. Only if the auth spec itself fails, report its error-context
+     (`<e2e_root>/<test_dir>/auth/test-results/*/error-context.md`) and stop.
   2. Step through the plan up to the failing action using `browser_click`, `browser_type`,
      `browser_select_option`, `browser_press_key`, `browser_hover`, `browser_handle_dialog`,
      `browser_file_upload`, `browser_drag` as needed. Use the step description as the intent.
@@ -314,8 +321,9 @@ Your workflow (single-browser, all-inline):
 4. **Frontend Code Scan**: Use `Glob`, `Grep`, `Read` on the paths from `frontend.root` joined
    with each entry in `frontend.vue_dirs` (from the config) to locate the current component(s)
    involved in the failing step and note their current selectors, labels, and structure.
-5. **Open ONE persistent browser session**: `browser_navigate` to `<login.url>`, log in via
-   `browser_type` + `browser_click`. Stay in this session for the rest of the repair.
+5. **Open ONE persistent browser session**: `browser_navigate` to `<login.url>` (only to open the
+   context), `browser_set_storage_state` with the path `<e2e_root>/<login.storage_state>`, then
+   `browser_navigate` to the starting URL. Stay in this session for the rest of the repair.
 6. **Inline reproduction per failing test**: For each failing test, `browser_run_code_unsafe`
    that mirrors the spec's mock setup + navigation + assertion (see *Phase 3* in *Browser
    Lifecycle* for the snippet template). Capture the actual DOM value the test asserts against.

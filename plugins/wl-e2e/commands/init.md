@@ -104,7 +104,7 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
        }
      }
      ```
-     为什么必须这样：MCP 进程的 cwd 是项目根。user 级 `npx playwright run-test-mcp-server` 在根找不到 config，`test_list` / `test_run` 会把整个仓库其它 `*.spec.ts`（vitest 等）全扫进来报错，且 e2e 本地 `@playwright/test` 与全局 loader 是两份实例，报 `did not expect test.use() to be called here`，**实测 0 tests；加 `--config` 也不行**。唯一可用形态是用 e2e 本地 cli（实测可列出测试）。服务器名必须叫 `playwright-test`（代理的 `tools:` 按 `mcp__playwright-test__*` 引用）；项目级优先于同名 user 级；首次打开 Claude Code 会请求批准该项目 MCP
+     为什么必须这样：MCP 进程的 cwd 是项目根。user 级 `npx playwright run-test-mcp-server` 在根找不到 config：代理的 `browser_*` 必须先 `*_setup_page`（依赖 config 的 project / testDir），没有 config 整条浏览器链路不可用（实测 `browser_navigate` 报 `Must setup test`）；`test_list` / `test_run` 还会把整个仓库其它 `*.spec.ts`（vitest 等）全扫进来报错，且 e2e 本地 `@playwright/test` 与全局 loader 是两份实例，报 `did not expect test.use() to be called here`，**实测 0 tests；加 `--config` 也不行**。唯一可用形态是用 e2e 本地 cli（实测可列出测试）。服务器名必须叫 `playwright-test`（代理的 `tools:` 按 `mcp__playwright-test__*` 引用）；项目级优先于同名 user 级；首次打开 Claude Code 会请求批准该项目 MCP
    - **安装与验证（无条件执行，不管上面文件是否本次生成）**：
      ```bash
      cd <R> && npm install --no-audit --no-fund     # 慢/失败可加 --registry=https://registry.npmmirror.com
@@ -112,7 +112,7 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
      ```
      浏览器按 Step 1 A3 判断，不在这里装。`--list` 验证的是「依赖装好、config 与 spec 可编译」，不跑浏览器
 
-3. **项目根布局（e2e_root = "."）**：`.env.e2e.local` 同模板在根；`.gitignore` 追加缺失项（`.env.e2e.local`、`<test_dir>/.auth/`、`test-results/`、`playwright-report/`）；`@playwright/test@<PW_VER>`、`@types/node`、`typescript` 加到根 package.json devDependencies（锁版本）；`playwright.config.ts` 同一模板生成到根；`tsconfig.json` 无则按上面生成（已有则不动）；fixture / login spec 同模板，`<e2e_root.from_fixtures>` 按 test_dir 深度填；**MCP**：user 级 `npx playwright run-test-mcp-server` 即适用（cwd = 项目根有 config），不需要 `.mcp.json`；同样无条件 `npm install` + `--list` 验证
+3. **项目根布局（e2e_root = "."）**：`.env.e2e.local` 同模板在根；`.gitignore` 追加缺失项（`.env.e2e.local`、`<test_dir>/.auth/`、`test-results/`、`playwright-report/`）；根 package.json devDependencies **只补缺的**：`@playwright/test@<PW_VER>` 锁版本新增；`@types/node` / `typescript` **已存在则不动**（版本以项目为准，别把前端自己的 TS 升级了），缺失才加（`@types/node@<Node 主版本>`、`typescript@^5`）；`playwright.config.ts` 同一模板生成到根；`tsconfig.json` 无则按上面生成（已有则不动）；fixture / login spec 同模板，`<e2e_root.from_fixtures>` 按 test_dir 深度填；**MCP**：user 级 `npx playwright run-test-mcp-server` 即适用（cwd = 项目根有 config），不需要 `.mcp.json`；同样无条件 `npm install` + `--list` 验证
 
 ## Step 4 — 冒烟指引（生成完给用户可复制的命令清单）
 

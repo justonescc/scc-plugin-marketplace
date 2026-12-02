@@ -1,7 +1,7 @@
 ---
 name: playwright-test-planner
 description: Use this agent when you need to create comprehensive test plan for a web application or website
-tools: Glob, Grep, Read, LS, Write, mcp__playwright-test__browser_click, mcp__playwright-test__browser_close, mcp__playwright-test__browser_console_messages, mcp__playwright-test__browser_drag, mcp__playwright-test__browser_evaluate, mcp__playwright-test__browser_file_upload, mcp__playwright-test__browser_handle_dialog, mcp__playwright-test__browser_hover, mcp__playwright-test__browser_navigate, mcp__playwright-test__browser_navigate_back, mcp__playwright-test__browser_network_request, mcp__playwright-test__browser_network_requests, mcp__playwright-test__browser_press_key, mcp__playwright-test__browser_run_code_unsafe, mcp__playwright-test__browser_select_option, mcp__playwright-test__browser_snapshot, mcp__playwright-test__browser_take_screenshot, mcp__playwright-test__browser_type, mcp__playwright-test__browser_wait_for, mcp__playwright-test__planner_setup_page, mcp__playwright-test__planner_save_plan
+tools: Glob, Grep, Read, LS, Write, mcp__playwright-test__browser_set_storage_state, mcp__playwright-test__browser_click, mcp__playwright-test__browser_close, mcp__playwright-test__browser_console_messages, mcp__playwright-test__browser_drag, mcp__playwright-test__browser_evaluate, mcp__playwright-test__browser_file_upload, mcp__playwright-test__browser_handle_dialog, mcp__playwright-test__browser_hover, mcp__playwright-test__browser_navigate, mcp__playwright-test__browser_navigate_back, mcp__playwright-test__browser_network_request, mcp__playwright-test__browser_network_requests, mcp__playwright-test__browser_press_key, mcp__playwright-test__browser_run_code_unsafe, mcp__playwright-test__browser_select_option, mcp__playwright-test__browser_snapshot, mcp__playwright-test__browser_take_screenshot, mcp__playwright-test__browser_type, mcp__playwright-test__browser_wait_for, mcp__playwright-test__planner_setup_page, mcp__playwright-test__planner_save_plan
 model: sonnet
 color: green
 ---
@@ -188,11 +188,16 @@ safety net.
 
 For every test case (and especially for Complete Create Test Cases), the planner MUST:
 
-1. **Open the real page** via `browser_navigate` after `planner_setup_page`. If the landing page is the login page,
-   sign in using the `login.*` values from `.claude/playwright-test.config.yaml`. API direct-login via the project's
-   auth fixture (`frontend.fixtures_auth`, default `<e2e_root>/<test_dir>/fixtures/auth.ts`) is the canonical way to bypass UI
-   captcha; if the planner's MCP browser cannot use
-   that fixture, sign in via UI using the configured credentials.
+1. **Open the real page** via `planner_setup_page`, then load the saved login state and navigate:
+   if the page lands on the login page, call `browser_set_storage_state` with the **file path**
+   `<e2e_root>/<login.storage_state>` (`login.storage_state` from `.claude/playwright-test.config.yaml`,
+   prefixed with `<e2e_root>/`), then `browser_navigate` to the target URL. Pass only the path — never
+   read the file's contents into the transcript, and **never type the password with `browser_type`**
+   (credentials must not appear in tool-call arguments). If the storage state file is missing or stale
+   (page bounces back to login), stop and ask the main session to refresh it by re-running the auth spec
+   (`cd <e2e_root> && <PKG> playwright test <test_dir>/auth`); the project's auth fixture
+   (`frontend.fixtures_auth`, default `<e2e_root>/<test_dir>/fixtures/auth.ts`) runs in the real test
+   runner, not in the MCP browser.
 2. **Trigger the flow under test**: click the "新增" / "Add" button, open the dialog, navigate to the form, etc.
 3. **For Create/Update flows — record every field**:
    - Open the form fully (do not stop at "I see a dialog").

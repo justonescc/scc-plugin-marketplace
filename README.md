@@ -45,7 +45,7 @@ npm i -g playwright@1.60.0 && playwright --version
 
 **B. MCP 注册（按布局二选一）**
 
-- **独立子目录布局**（`e2e_root: e2e/`，init 对 monorepo 的推荐）：**不要**依赖 user 级注册。init 会在项目根生成 `.mcp.json`，用 e2e 本地 playwright 启动（`node e2e/node_modules/@playwright/test/cli.js run-test-mcp-server --config e2e/playwright.config.ts`）。user 级 `npx playwright run-test-mcp-server` 的 cwd 是项目根，`test_list` / `test_run` 会扫到整仓其它 spec 并报 `did not expect test.use()`（实测 0 tests），`--config` 也救不了。
+- **独立子目录布局**（`e2e_root: e2e/`，init 对 monorepo 的推荐）：**不要**依赖 user 级注册。init 会在项目根生成 `.mcp.json`，用 e2e 本地 playwright 启动（`node e2e/node_modules/@playwright/test/cli.js run-test-mcp-server --config e2e/playwright.config.ts`）。user 级 `npx playwright run-test-mcp-server` 的 cwd 是项目根、没有 config：代理的 `browser_*` 必须先 `*_setup_page`（依赖 config），实测 `browser_navigate` 直接报 `Must setup test`；`test_list` / `test_run` 还会扫到整仓其它 spec 并报 `did not expect test.use()`（0 tests），`--config` 也救不了。
 - **项目根布局**（`e2e_root: "."`）：user 级一次性注册即可：
 
 ```bash

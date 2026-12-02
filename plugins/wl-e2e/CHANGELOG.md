@@ -2,6 +2,21 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
+## [0.2.3] — 2026-12-02
+
+0.2.2 发布后的自查补丁（三处）。
+
+### 修复
+
+- **代理在 MCP 浏览器里用 `browser_type` 输密码登录**：planner / healer 原提示词要求用 config 凭据 UI 登录，密码会进工具调用参数 / transcript，与 known-traps「凭证不落 transcript」矛盾；三个代理的 `tools:` 也都没列 `browser_set_storage_state`。现统一为：登录态由主会话跑 auth spec 刷新（Pre-flight 第 3 条），代理在 `*_setup_page` 后用 `browser_set_storage_state` **只传文件路径**加载 `<e2e_root>/<login.storage_state>`，缺失 / 过期 → 停下让主会话刷新（healer 有 Bash 可自己跑 auth spec），**禁止 `browser_type` 输密码**；三个代理 `tools:` 补 `mcp__playwright-test__browser_set_storage_state`。
+- **MCP 影响面写轻了**：0.2.2 只说 user 级注册在子目录布局下 `test_list` / `test_run` 不可用。实测 `browser_navigate` 直接报 `Must setup test`——`browser_*` 必须先 `*_setup_page`，而 setup 依赖 config 的 project / testDir，所以**代理的整条浏览器链路都不可用**。SKILL Pre-flight 第 8 条、known-traps、README 措辞改准。
+- **项目根布局下 init 会动前端自己的 TypeScript 版本**：0.2.2 写的是把 `@types/node` / `typescript` 加到根 package.json devDependencies，若项目已有会改写其版本范围。改为只补缺的，已存在不动。
+
+### 已验证
+
+- 国内镜像 `https://cdn.npmmirror.com/binaries/playwright` 对 1.60 的 cft 构建路径（chrome / headless-shell mac-arm64）返回 200，0.2.2 写入的下载镜像提示有效。
+- `browser_set_storage_state` 接受文件路径（不含凭据内容）；必须在 `*_setup_page` 之后调用（之前调用报 `Must setup test`）。恢复登录态后的实际效果需在项目级 `.mcp.json` 生效（重启 Claude Code）后验证。
+
 ## [0.2.2] — 2026-12-02
 
 来源：对 `/wl-e2e:init` 做「全新电脑 / 部分就位」开箱即用评审（weiyuntong monorepo 实测）。核心路径（Node ≥18 + 全局 playwright + chromium 已缓存）0.2.1 已可一次跑通；本版补齐缺东西的兜底，并修两处实测硬伤。

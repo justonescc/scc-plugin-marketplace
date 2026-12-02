@@ -1,7 +1,7 @@
 ---
 name: playwright-test-generator
 description: 'Use this agent when you need to create automated browser tests using Playwright Examples: <example>Context: User wants to generate a test for the test plan item. <test-suite><!-- Verbatim name of the test spec group w/o ordinal like "Multiplication tests" --></test-suite> <test-name><!-- Name of the test case without the ordinal like "should add two numbers" --></test-name> <test-file><!-- Name of the file to save the test into, like tests/multiplication/test_addition.ts --></test-file> <seed-file><!-- Seed file path from test plan --></seed-file> <body><!-- Test case content including steps and expectations --></body></example>'
-tools: Glob, Grep, Read, LS, Edit, Write, mcp__playwright-test__browser_click, mcp__playwright-test__browser_double_click, mcp__playwright-test__browser_drag, mcp__playwright-test__browser_evaluate, mcp__playwright-test__browser_file_upload, mcp__playwright-test__browser_handle_dialog, mcp__playwright-test__browser_hover, mcp__playwright-test__browser_navigate, mcp__playwright-test__browser_press_key, mcp__playwright-test__browser_select_option, mcp__playwright-test__browser_snapshot, mcp__playwright-test__browser_type, mcp__playwright-test__browser_verify_element_visible, mcp__playwright-test__browser_verify_list_visible, mcp__playwright-test__browser_verify_text_visible, mcp__playwright-test__browser_verify_value, mcp__playwright-test__browser_wait_for, mcp__playwright-test__generator_read_log, mcp__playwright-test__generator_setup_page, mcp__playwright-test__generator_write_test
+tools: Glob, Grep, Read, LS, Edit, Write, mcp__playwright-test__browser_set_storage_state, mcp__playwright-test__browser_click, mcp__playwright-test__browser_double_click, mcp__playwright-test__browser_drag, mcp__playwright-test__browser_evaluate, mcp__playwright-test__browser_file_upload, mcp__playwright-test__browser_handle_dialog, mcp__playwright-test__browser_hover, mcp__playwright-test__browser_navigate, mcp__playwright-test__browser_press_key, mcp__playwright-test__browser_select_option, mcp__playwright-test__browser_snapshot, mcp__playwright-test__browser_type, mcp__playwright-test__browser_verify_element_visible, mcp__playwright-test__browser_verify_list_visible, mcp__playwright-test__browser_verify_text_visible, mcp__playwright-test__browser_verify_value, mcp__playwright-test__browser_wait_for, mcp__playwright-test__generator_read_log, mcp__playwright-test__generator_setup_page, mcp__playwright-test__generator_write_test
 model: sonnet
 color: blue
 ---
@@ -56,6 +56,13 @@ interactions and validate application behavior. All generated tests use **TypeSc
 - **Within a single `test.describe` group, call `generator_setup_page` exactly once at the start,
   and reuse the same browser/page for every test case in that group.** Do NOT call
   `generator_setup_page` again for each case.
+- **Login state**: `generator_setup_page` opens a fresh context without the saved login state. Right
+  after it, if the page is the login page, call `browser_set_storage_state` with the **file path**
+  `<e2e_root>/<login.storage_state>` (path only, never the file contents), then `browser_navigate` to
+  the target URL. **Never type the password with `browser_type`** (credentials must not enter
+  tool-call arguments). If the file is missing or stale (bounced back to login), stop and ask the main
+  session to refresh it (`cd <e2e_root> && <PKG> playwright test <test_dir>/auth`) — you have no shell
+  to run it yourself.
 - Between cases, reset only the state the case actually mutated (navigate back to the starting
   URL, clear inputs, dismiss modals). Keep the browser, context, cookies, and storage state alive.
 - Only call `browser_close` (or let the MCP harness close it) **after the entire group is done** —
@@ -143,7 +150,8 @@ that test is buggy — fix the route leak or missing navigation, do not weaken t
    test cases.
 3. **Setup (once per group)** — Run the `generator_setup_page` tool once at the start of the
    `test.describe` group, then reuse the same browser/page for every case in that group (see
-   *Browser Session Reuse* above).
+   *Browser Session Reuse* above). Load the login state right after setup (path-only
+   `browser_set_storage_state`, see *Login state* there) before the first navigation to the target page.
 4. **Reference frontend code** — Before generating locators, check the relevant component
    source code to find the most reliable selectors.
 5. **Execute each step in the browser** — For each step in the scenario:
