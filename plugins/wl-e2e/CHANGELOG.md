@@ -2,6 +2,49 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
+## [0.2.0] — 2026-12-02
+
+来源：维运通 monorepo 试点（Vue 2.7 + element-ui 2.15 + vxe-table + qiankun 管理后台 / 芋道 Java 后端同仓，
+前端锁 Node 14）。全部改动对 `e2e_root: "."` 的既有项目**行为不变**（向后兼容）。
+
+### 新增
+
+- **`project.e2e_root` — E2E 独立子目录布局**：E2E 可以是项目根下的一个自包含 npm 子项目（如 `e2e/`），
+  自带 `package.json` / `node_modules` / `playwright.config.ts` / `.gitignore` / spec / fixture / 登录态 / 产物，
+  根目录只留 `.claude/playwright-test.config.yaml`。解决 monorepo 中前端锁 Node <18 与 Playwright ≥18 无法共存、
+  以及 E2E 文件污染根目录两个问题。**路径基准规则**：`test_dir` / `fixtures_auth` / `storage_state` /
+  `.env.e2e.local` 一律相对 e2e_root；**所有 playwright 命令以 e2e_root 为 cwd**。默认 `.`，与 0.1.x 一致。
+- **`/wl-e2e:init` 分流生成**：Step 1 新增 e2e_root 信号探测（Node 版本冲突 / monorepo / 根 .nvmrc / 既有 E2E 目录）、
+  headless shell 缓存探测、本机 Node ≥18 可用性；Step 2 让用户确认布局；Step 3 子目录布局下生成独立
+  `package.json`（`@playwright/test` 精确锁本机已有版本 + `pree2e` Node 守卫脚本）、`<e2e_root>/.gitignore`、
+  `playwright.config.ts`（新模板）、`.env.e2e.local`、fixture 与 login spec，**不改根 package.json / 根 .gitignore**；
+  Step 4 冒烟命令全部 `cd <e2e_root>`；Step 5 汇总输出目录树（入库 / ignore）与「怎么进入使用」。
+- **`references/playwright-config-template.ts`（新）**：路径基准按 `__dirname`（= e2e_root）；**模块即 project**——
+  `<test_dir>` 下每个含 spec 的一级目录自动成为 Playwright project，运行产物落各自 `<test_dir>/<模块>/test-results/`，
+  根级 spec 归 `root` 兜底 project（兼容老布局）；storageState 条件注入；无头时 `channel: 'chromium'` 复用完整
+  chromium（跳过 headless shell 下载）；`launchOptions.executablePath` 读 `E2E_CHROMIUM_EXECUTABLE`；轻量读取
+  `.env.e2e.local`（`E2E_BASE_URL` / `E2E_HEADLESS`）。
+- **`login.token_keys` / `login.tenant` / `login.fields.tenant` 配置项**：login spec 据此断言 storageState 含 token key；
+  多租户项目配置企业名称字段与值（fixture 用 `count() > 0` 条件填写，非多租户环境自动跳过）。
+- **`<PKG>` 执行前缀表**（schema / skill / 四个 agent 统一）：npm → `npm exec --`、pnpm → `pnpm exec`、yarn → `yarn`、
+  bun → `bunx`；所有命令模板改为 `cd <e2e_root> && <PKG> playwright test <test_dir>/<模块>`。
+- known-traps 新增「登录 / 工程环境」一节（17 条，monorepo 试点实测）：Node 14 冲突、根目录误跑、`npm exec --`、
+  `pree2e` 守卫 vs `--silent`、根 `.nvmrc`、headless shell 缺失、`.env` 空串判空用 `||`、登录错误提示先到先得、
+  el-button 非 submit、多租户首字段、history 路由、多标签页会话、qiankun、产物按模块落盘、`[项目名]` 语义、
+  outputDir 清理、`devices` 覆盖 viewport。
+
+### 变更
+
+- `auth-fixture-template.ts`：路径基准改为 `__dirname`（占位符 `<e2e_root.from_fixtures>`）；凭据判空 `??` → `||`
+  （骨架 `KEY=` 是空串）；租户字段条件填写；登录失败「离开 /login vs 错误提示节点」先到先得并带文案抛错
+  （`ERROR_TOAST_SELECTOR` 按 ui_lib 调整）；导出 `TOKEN_KEYS`；`loadLocalEnv` 读 `<e2e_root>/.env.e2e.local`。
+- `config-schema.md`：新增「路径基准与执行目录」「执行前缀 `<PKG>`」两节；字段表补 `e2e_root` / `tenant` / `token_keys`，
+  标注每个路径字段的基准。
+- SKILL Pre-flight 新增第 1 条「执行目录与依赖」（原 1-6 顺延为 2-7）；浏览器检查改在 e2e_root 执行并补 headless shell
+  说明；跑测试 / tsc / 失败现场收集命令全部加 `cd <e2e_root>`，现场收集改用 `find <e2e_root>/<test_dir> -path
+  '*/test-results/*' -name error-context.md`；Common Mistakes 新增 4 行。
+- Generator 文件组织规则：spec 放 `<e2e_root>/<test_dir>/<模块>/`（与 plan / linkage 同目录），根级 spec 由 `root` project 兜底。
+
 ## [0.1.1] — 2026-10-26
 
 ### 新增

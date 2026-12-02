@@ -65,17 +65,41 @@
 | **测试环境偶发连接重置**（`TypeError: Failed to fetch` / waitForResponse 超时但请求实际已到达并生效，留下状态残留假失败） | ① fetchWithAuth 捕 `Failed to fetch` 重试 ≤3 次（只重网络层失败，不重发已到达的写请求）；② 状态流转 waitForResponse 超时后**兜底查实际单据状态**，已是目标状态则按成功处理；③ SPA 卡加载页时每轮失败整页重载重试（显式 timeout，勿用默认=test 剩余时间） |
 | 环境慢窗口全量跑会连环超时 | `--retries=2` 跑法吸收瞬时故障；判定「环境级失败」（全部超时、无断言/定位错误）时先 curl 探环境再重跑，勿盲目改用例 |
 
+## 登录 / 工程环境（monorepo 试点实测：Vue 2 + element-ui + qiankun，E2E 独立子目录）
+
+| 陷阱 | 修法 |
+|------|------|
+| **前端子项目锁 Node 14**（node-sass 4 / webpack 4 / @vue/cli-service），Playwright 要求 Node ≥18，同一 package.json 无法共存 | `project.e2e_root` 设为独立子目录（如 `e2e`），自带 package.json / node_modules / playwright.config.ts，根目录不留 E2E 文件；所有命令 `cd <e2e_root> && ...` |
+| **在项目根直接 `npm exec playwright`**（依赖在 e2e_root 子目录） | npm 找不到本地包 → 回退到全局 playwright 或触发 npx 下载，报 `two different versions of @playwright/test` / 找不到 config；根目录没有 `.bin` 就说明不在 e2e_root |
+| **`npm exec playwright test --list` 不带 `--`** | flag 被 npm 自己吃掉，变成无参真跑；npm 前缀一律 `npm exec -- playwright ...`（pnpm/yarn/bunx 不需要） |
+| **Node <18 跑 playwright 只报语法错误**（`firstError ??= err`），看不出原因 | e2e_root/package.json 用 `pree2e` 钩子跑 `e2e:check`（`node -e` 判主版本 <18 则中文提示并 exit 1）；不要用 `npm run x --silent && y`，npm 6 的 `--silent` 会吞掉错误信息 |
+| **根目录 `.nvmrc` 指向 <18**（给前端子项目用的） | 在根 `nvm use` 后跑 E2E 必炸；`.nvmrc` 放到真正需要它的前端子项目目录，根目录不要放；E2E 侧由 `pree2e` 守卫兜底 |
+| **无头模式默认用 `chromium_headless_shell-<rev>`**，本地只有完整 `chromium-<rev>` | playwright.config 在 `E2E_HEADLESS=1` 且未指定 `E2E_CHROMIUM_EXECUTABLE` 时设 `channel: 'chromium'`（完整 chromium 的新无头模式），不要为 headless shell 下载 |
+| **`.env.e2e.local` 骨架是 `KEY=`（空字符串）** | `process.env.X ?? default` 拦不住空串，判空用 `\|\|`；空值直接抛「缺少 E2E_X（检查 e2e_root 下 .env.e2e.local）」 |
+| **登录失败干等 30s 超时**，看不出是租户/密码错 | 先到先得：`Promise.race([waitForURL(离开 /login), 错误提示节点.waitFor])`，错误提示先出现就把文案带进 Error（element-ui/plus：`.el-message--error, .el-notification`） |
+| **`el-button` 渲染为 `<button type="button">`**，不是 `type=submit`；`el-input` 无 `name` 属性 | 按钮按 class/文案定位（如 `button.loginBtn`）；输入框按 `placeholder` / `type=password` 定位 |
+| **多租户首字段「企业名称」必填**（`v-if="tenantEnable"`） | config 配 `login.fields.tenant` + `login.tenant: ${E2E_TENANT}`；fixture 用 `count() > 0` 条件填写，非多租户环境自动跳过 |
+| **路由 history 模式**（非 hash） | 成功判定是 URL pathname 离开 `/login`（不是 `#/login`）；未登录访问业务页被守卫重定向到 `/login?redirect=...` |
+| **多标签页共享 localStorage 的会话身份判定**（按 REFRESH_TOKEN 判「被挤掉」） | `workers: 1` + `fullyParallel: false` 串行；同一账号的 spec 共享一份 storageState |
+| **qiankun 微前端** | 子应用挂载在主应用 DOM 内可直接定位；子应用路由跳转可能触发主应用守卫重定向，用例开头统一回到目标页 |
+| **运行产物散在项目根**（`test-results/`、`playwright-report/`） | 模板 config 把 `<test_dir>` 下每个含 spec 的一级目录变成一个 project，产物落各自 `<test_dir>/<模块>/test-results/`；HTML 报告固定在 `<e2e_root>/playwright-report/`（按次生成） |
+| **reporter 里 `[项目名]` 不是 `[chromium]`** | 模块即 project 后项目名 = 模块目录名；老布局根级 spec 归 `[root]`。收集现场用 `find <e2e_root>/<test_dir> -path '*/test-results/*' -name error-context.md` |
+| **每次运行开始清空所有 project 的 `test-results/`**（含本次没跑的模块） | Playwright 固有行为，产物是瞬时调试材料；要留档就跑完立刻复制或 `--output <dir>` |
+| **`devices['Desktop Chrome']` 在 project 层 spread 会覆盖顶层 `use.viewport`** | 只跑 chromium 时不要 spread `devices`，顶层 `use` 写 `browserName: 'chromium'` + `viewport` 即可 |
+
 ## 常用命令
 
-路径与包管理器按项目 config：`<pkg_manager>`（默认 pnpm）、`<test_dir>`（默认 `tests/e2e`）。
+路径与包管理器按项目 config：`<PKG>`（npm → `npm exec --`，pnpm → `pnpm exec`，默认 pnpm）、`<e2e_root>`（默认 `.`）、`<test_dir>`（相对 e2e_root，默认 `tests/e2e`）。**所有命令在 e2e_root 下执行**。
 
 ```bash
 # 全量（有头，用户可观览）
-<pkg_manager> exec playwright test <test_dir>/<模块> --reporter=line
+cd <e2e_root> && <PKG> playwright test <test_dir>/<模块> --reporter=line
 # 单用例
-<pkg_manager> exec playwright test <test_dir>/<模块>/xxx.spec.ts -g "用例名" --reporter=line
-# 类型检查（spec 文件）
-npx tsc --noEmit --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom <test_dir>/<模块>/*.spec.ts
-# 重新登录落盘（先删 <test_dir>/.auth/storage_state.json）
-<pkg_manager> exec playwright test <login.spec 路径（config 的 frontend.fixtures_auth 同目录）>
+cd <e2e_root> && <PKG> playwright test <test_dir>/<模块>/xxx.spec.ts -g "用例名" --reporter=line
+# 类型检查（spec 文件；在 e2e_root 下才能解析 @playwright/test 类型）
+cd <e2e_root> && npx tsc --noEmit --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom <test_dir>/<模块>/*.spec.ts
+# 重新登录落盘（先删 <e2e_root>/<login.storage_state>）
+cd <e2e_root> && <PKG> playwright test <test_dir>/auth --reporter=line
+# 失败现场
+find <e2e_root>/<test_dir> -path '*/test-results/*' -name error-context.md
 ```

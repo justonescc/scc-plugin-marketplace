@@ -13,8 +13,11 @@ project named in the config, backed by the backend repository configured at `bac
 
 - `Read` `.claude/playwright-test.config.yaml` from the project root. It is the single source of
   truth for `frontend.*`, `backend.*`, `project.*`. Do NOT hardcode paths from memory.
-- Key fields you consume: `frontend.views_root` (module scan root), `frontend.test_dir`
-  (E2E output root, default `tests/e2e`), `backend.repo_path` (backend repository, relative to
+- Key fields you consume: `frontend.views_root` (module scan root), `project.e2e_root`
+  (E2E sub-project root, default `.`; every E2E path below is relative to it — prefix with
+  `<e2e_root>/` when reading/writing from the project root, omit when `.`), `frontend.test_dir`
+  (E2E output root relative to e2e_root, default `tests/e2e`; `.` means module dirs sit directly
+  under e2e_root), `backend.repo_path` (backend repository, relative to
   `frontend.root`), `backend.module_glob` (backend business-module directory pattern),
   `project.language` (output language, default zh).
 - **If the config has no `backend` section (or `backend.repo_path` is empty)**: produce the

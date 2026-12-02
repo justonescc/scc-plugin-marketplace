@@ -16,6 +16,9 @@ interactions and validate application behavior. All generated tests use **TypeSc
   `db_verify.*` values used below. Never hardcode those values from memory.
 - Key fields you consume: `frontend.root` / `frontend.vue_dirs` / `frontend.test_dir` /
   `frontend.fixtures_auth`, `login.*`, `project.ui_lib`, `project.pkg_manager` (default pnpm),
+  `project.e2e_root` (E2E sub-project root, default `.`; `test_dir` / `fixtures_auth` /
+  `login.storage_state` are relative to it — prefix with `<e2e_root>/` when reading/writing from
+  the project root, omit when `.`),
   `backend.api_prefix` (mock route glob base, e.g. `/admin-api`), `db_verify.enabled`
   (default true when set; missing → treat DB-branch rules below as reference-only).
 
@@ -120,10 +123,12 @@ user as a structural question — do not silently break the single-browser rule.
 
 ## Run command the user will use
 
-The generated suite is expected to pass under (`<pkg_manager>` from `project.pkg_manager`,
-default `pnpm`; `<test_dir>` from `frontend.test_dir`, default `tests/e2e`):
+The generated suite is expected to pass under (`<PKG>` expanded from `project.pkg_manager`:
+`npm exec --` for npm (the `--` is mandatory), `pnpm exec` for pnpm, `yarn` for yarn, `bunx` for
+bun, default pnpm; `<test_dir>` from `frontend.test_dir`, default `tests/e2e`; `<e2e_root>` from
+`project.e2e_root`, default `.`). All playwright commands run with e2e_root as cwd:
 ```bash
-SHARE_BROWSER=true <pkg_manager> exec playwright test <test_dir>/<category> --reporter=list
+cd <e2e_root> && SHARE_BROWSER=true <PKG> playwright test <test_dir>/<category> --reporter=list
 ```
 If a generated test only passes when `SHARE_BROWSER` is unset (i.e. with one page per test),
 that test is buggy — fix the route leak or missing navigation, do not weaken the rule.
@@ -164,7 +169,11 @@ that test is buggy — fix the route leak or missing navigation, do not weaken t
   Management", "Order Management") must be placed in a single file. Do NOT create one file per
   test case.
 - File naming: `<category>.spec.ts` (e.g. `product_management.spec.ts`, `order_management.spec.ts`),
-  placed under `<test_dir>/` (from `frontend.test_dir`, default `tests/e2e/`).
+  placed under `<e2e_root>/<test_dir>/<模块>/` (the module directory the plan assigns — where its
+  `test.plan.md` / `linkage.map.md` live; `test_dir` from `frontend.test_dir`, relative to
+  `project.e2e_root`). The template `playwright.config.ts` turns every spec-bearing module
+  directory into its own Playwright project with artifacts under `<模块>/test-results/`; specs
+  placed directly under `<test_dir>/` still run via the `root` fallback project.
 - Group tests inside a single `test.describe('<Category>', () => { ... })` so Playwright collects
   them together.
 

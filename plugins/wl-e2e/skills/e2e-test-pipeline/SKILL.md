@@ -16,10 +16,16 @@ description: Use when the user asks to run existing Playwright E2E tests, create
 ## 项目配置（每次必读）
 
 所有路径与登录值来自项目根 `.claude/playwright-test.config.yaml`：
-`frontend.test_dir`（E2E 根，默认 `tests/e2e`）、`frontend.views_root`、`frontend.vue_dirs`、`frontend.fixtures_auth`、
-`login.*`、`project.pkg_manager`（默认 pnpm）、`backend.api_prefix`、`health_check.{url,slow_threshold_ms}`。
+`project.e2e_root`（E2E 子项目根，默认 `.`）、`project.pkg_manager`、`frontend.test_dir`（E2E 根，相对 e2e_root，默认 `tests/e2e`）、`frontend.views_root`、`frontend.vue_dirs`、`frontend.fixtures_auth`、
+`login.*`、`backend.api_prefix`、`health_check.{url,slow_threshold_ms}`。
 **该文件不存在 → 先执行 `/wl-e2e:init`（项目初始化），不要凭猜测继续。**
-配置里 `${ENV_NAME}` 引用的敏感值从项目 `.env.e2e.local` 解析后使用，不写进任何落盘 spec。
+
+**路径基准（两条，务必分清）**：`test_dir` / `fixtures_auth` / `login.storage_state` / `.env.e2e.local` **相对 e2e_root**；`vue_dirs` / `backend.repo_path` 相对 `frontend.root`；`views_root` 相对项目根。在项目根用 Read / Write / Glob 操作 E2E 内部路径时拼 `<e2e_root>/` 前缀（为 `.` 时省略；`test_dir` 为 `.` 时也省略）。下文 `<test_dir>/...` 在 e2e_root 内执行时按原样写，在项目根操作文件时加前缀。
+
+**执行前缀 `<PKG>`（按 `project.pkg_manager` 展开）**：npm → `npm exec --`（**必须带 `--`**，否则 `--list` / `--reporter` 被 npm 吞掉变成无参真跑）；pnpm → `pnpm exec`；yarn → `yarn`；bun → `bunx`。
+**所有 playwright 命令以 e2e_root 为 cwd**（Playwright 只在 cwd 找 config，npm 只从 cwd 找依赖）：`cd <e2e_root> && <PKG> playwright test <test_dir>/<模块> --reporter=list`。在项目根直接跑会回退到全局 playwright 或 npx 下载，报 `two different versions of @playwright/test` 之类错误。
+
+配置里 `${ENV_NAME}` 引用的敏感值从 **e2e_root 下**的 `.env.e2e.local` 解析后使用，不写进任何落盘 spec。
 
 ## 模式选择（**强制首步，必做**）
 
@@ -27,7 +33,7 @@ description: Use when the user asks to run existing Playwright E2E tests, create
 
 | 模式 | 含义 | 后续路径 |
 |------|------|---------|
-| **跑现有测试（不修）** | 运行 `<test_dir>/` 下已存在的 spec，收集通过/失败结果，**不**进入修复阶段。适合回归验证 / 改动后冒烟 | Pre-flight → 选模块 → `<pkg_manager> exec playwright test` → 汇总报告 |
+| **跑现有测试（不修）** | 运行 `<test_dir>/` 下已存在的 spec，收集通过/失败结果，**不**进入修复阶段。适合回归验证 / 改动后冒烟 | Pre-flight → 选模块 → `cd <e2e_root> && <PKG> playwright test` → 汇总报告 |
 | **跑现有 + Heal** | 跑现有测试；若失败走 Phase 3 Healer 修复并三轮验证 | Pre-flight → 选模块 → 跑测试 → 若失败走 Phase 3 |
 | **生成新测试** | Plan → Generate，可能含 Heal。新模块/新功能场景 | 用户指定模块 → Phase 0 → Phase 1 → Phase 2 → Phase 3 |
 
@@ -66,10 +72,12 @@ description: Use when the user asks to run existing Playwright E2E tests, create
 
 ## Pre-flight（每次必做）
 
-1. **浏览器复用检查（防重复下载，先于一切测试命令）**：禁止直接跑 `playwright install`。先按下面顺序判断——pinned revision 已在本地就直接用；缺失但本地有其他 chromium 就通过 `E2E_CHROMIUM_EXECUTABLE` 复用；本地一个都没有才允许下载（首次）：
+1. **执行目录与依赖（先于一切命令）**：读 `project.e2e_root`，确认 `<e2e_root>/package.json` 含 `@playwright/test`、`<e2e_root>/playwright.config.ts` 存在、`node -v` ≥ 18。任一缺失 → 先补（缺依赖 → `cd <e2e_root> && npm install`；缺 config → 跑 `/wl-e2e:init`；Node <18 → `nvm use 20`）。此后所有 playwright 命令一律 `cd <e2e_root> && <PKG> playwright ...`，**不要在项目根直接跑**。
+
+2. **浏览器复用检查（防重复下载，先于一切测试命令）**：禁止直接跑 `playwright install`。先按下面顺序判断——pinned revision 已在本地就直接用；缺失但本地有其他 chromium 就通过 `E2E_CHROMIUM_EXECUTABLE` 复用；本地一个都没有才允许下载（首次）：
 
    ```bash
-   cd <frontend.root>
+   cd <e2e_root>
    PW_DIR="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/Library/Caches/ms-playwright}"
    [ -d "$PW_DIR" ] || PW_DIR="$HOME/.cache/ms-playwright"   # Linux 回退
    NEED_REV=$(${PKG} playwright install chromium --dry-run 2>/dev/null | grep -oE 'playwright chromium v[0-9]+' | grep -oE '[0-9]+' | head -1)
@@ -86,13 +94,13 @@ description: Use when the user asks to run existing Playwright E2E tests, create
    fi
    ```
 
-   其中 `${PKG}` 按 `project.pkg_manager` 展开（pnpm/npm/yarn → `<pm> exec`；bun → `bunx`）。**复用兜底**：若复用启动报协议错误（`Playwright stopped responding` / CDP mismatch，说明本地构建与 Playwright 版本差距过大）→ 此时才 `playwright install chromium` 下载，去掉 env 变量重试。Linux 无 `.app` 布局时，`find` 改查 `-name chrome -o -name headless_shell`。**env 变量是会话级 export**，后续所有测试命令都会继承，无需每条重设。
+   其中 `${PKG}` 按 `project.pkg_manager` 展开（见上文「执行前缀」表：npm → `npm exec --`、pnpm → `pnpm exec`、yarn → `yarn`、bun → `bunx`）。**无头模式注意**：Playwright 无头默认用 `chromium_headless_shell-<rev>`，本地常只有完整 `chromium-<rev>`；`references/playwright-config-template.ts` 生成的 config 已在无头且未指定 `E2E_CHROMIUM_EXECUTABLE` 时设 `channel: 'chromium'` 走完整版新无头模式，**不要为此下载 headless shell**。**复用兜底**：若复用启动报协议错误（`Playwright stopped responding` / CDP mismatch，说明本地构建与 Playwright 版本差距过大）→ 此时才 `playwright install chromium` 下载，去掉 env 变量重试。Linux 无 `.app` 布局时，`find` 改查 `-name chrome -o -name headless_shell`。**env 变量是会话级 export**，后续所有测试命令都会继承，无需每条重设。
 
-2. **令牌新鲜度**：`<login.storage_state>` 指向的 storage state 文件距上次生成超过 ~30 分钟 → 先删掉它，重跑登录 spec（auth fixture 会重新落盘；登录实现见 `frontend.fixtures_auth`）。refresh-token 有轮换：任何一次刷新后旧文件即失效。
-3. 确认 `playwright.config.ts`：chromium、`headless: false`（用户要看浏览器）、storageState 自动注入、`launchOptions.executablePath` 读取 `E2E_CHROMIUM_EXECUTABLE`（缺失此项时复用不生效，先补上）。
-4. 定位模块：读 `<views_root>/<域>/` 的 index.vue 与共享组件，记下路由 URL（hash 模式，`#/xxx`）和菜单路径。
-5. **联动资产新鲜度**（仅生成新模式）：`<test_dir>/<模块>/linkage.map.md` 若已存在，检查其头部「模块信息」里的后端 Service 文件与 PRD 版本是否仍是当前版本（后端大改/PRD 换版 → 重跑 Phase 0 增量更新；未变 → 直接复用，跳过 Phase 0）。
-6. **环境健康**（跑测试模式）：测试环境慢窗口（API 单请求超过 `health_check.slow_threshold_ms` / 页面卡加载）会让全量连环超时——先 curl 探 `health_check.url` 延迟，异常时告知用户择时重跑或加 `--retries=2`，不要盲目归因为用例缺陷。
+3. **令牌新鲜度**：`<e2e_root>/<login.storage_state>` 指向的 storage state 文件距上次生成超过 ~30 分钟 → 先删掉它，重跑登录 spec（auth fixture 会重新落盘；登录实现见 `frontend.fixtures_auth`）。refresh-token 有轮换：任何一次刷新后旧文件即失效。
+4. 确认 `<e2e_root>/playwright.config.ts`：chromium、`headless: false`（用户要看浏览器）、storageState 自动注入、`launchOptions.executablePath` 读取 `E2E_CHROMIUM_EXECUTABLE`（缺失此项时复用不生效，先补上）。
+5. 定位模块：读 `<views_root>/<域>/` 的 index.vue 与共享组件，记下路由 URL（hash 模式，`#/xxx`；history 模式按项目 config 的 traps_extra）和菜单路径。
+6. **联动资产新鲜度**（仅生成新模式）：`<e2e_root>/<test_dir>/<模块>/linkage.map.md` 若已存在，检查其头部「模块信息」里的后端 Service 文件与 PRD 版本是否仍是当前版本（后端大改/PRD 换版 → 重跑 Phase 0 增量更新；未变 → 直接复用，跳过 Phase 0）。
+7. **环境健康**（跑测试模式）：测试环境慢窗口（API 单请求超过 `health_check.slow_threshold_ms` / 页面卡加载）会让全量连环超时——先 curl 探 `health_check.url` 延迟，异常时告知用户择时重跑或加 `--retries=2`，不要盲目归因为用例缺陷。
 
 ## Phase 0 — Linkage Miner（playwright-linkage-miner 代理，仅生成新模式且资产缺失/过期时）
 
@@ -107,13 +115,15 @@ description: Use when the user asks to run existing Playwright E2E tests, create
 ### 步骤 1：实跑全量
 
 ```bash
-# 跑现有测试（有头，用户可观览）
-<pkg_manager> exec playwright test <test_dir>/<模块> --reporter=line
+# 跑现有测试（有头，用户可观览）。所有命令在 e2e_root 下执行；npm 必须带 --
+cd <e2e_root> && <PKG> playwright test <test_dir>/<模块> --reporter=line
 # 全量
-<pkg_manager> exec playwright test --reporter=line
+cd <e2e_root> && <PKG> playwright test --reporter=line
 ```
 
-收集 `test-results/*/error-context.md`（失败用例的现场快照与控制台日志）。
+收集失败现场（模板 config 把每个模块目录变成一个 project，产物按模块落盘；老布局单目录也兼容）：
+`find <e2e_root>/<test_dir> -path '*/test-results/*' -name error-context.md`——含失败用例的现场快照与控制台日志。
+reporter 里的 `[项目名]` 是模块目录名（老布局根级 spec 为 `[root]`），**不是** `[chromium]`。Playwright 每次运行开始会清空各 project 的 `test-results/`（包括本次没跑的模块），产物是瞬时的。
 
 ### 步骤 2：模式分支
 
@@ -124,11 +134,11 @@ description: Use when the user asks to run existing Playwright E2E tests, create
 
 ```
 == 跑测试报告 ==
-模块: <test_dir>/<模块>
-命令: <pkg_manager> exec playwright test ... --reporter=line
+模块: <e2e_root>/<test_dir>/<模块>
+命令: cd <e2e_root> && <PKG> playwright test ... --reporter=line
 通过: X / Y
 失败: Z（list: 用例名 → 失败原因摘要）
-磁盘现场: test-results/<失败用例>-*/error-context.md
+磁盘现场: <e2e_root>/<test_dir>/<模块>/test-results/<失败用例>-*/error-context.md
 下一步: 进入 Phase 3 Healer（仅跑+heal 时）
 ```
 
@@ -148,7 +158,7 @@ description: Use when the user asks to run existing Playwright E2E tests, create
 按 suite 串行派发；要求**每完成一个用例立即 generator_write_test 落盘**；项目内已有 spec 助手（如 `itemSelect`/`cellByTitle`/`clickWhenSettled`/`openOwnOptions` 类函数）优先直接复制改造，没有则按 generator 代理内的模板新建；spec 不含登录步骤（storageState 已配）。**联动 suite（形态 C：API 铺因 → UI 触发 → 双验证复查 API OR DB，任一通过即过）**生成规则见 `playwright-test-generator.md` 的 Cross-module Linkage Cases 节；`assertEither` OR 模板、`readTenantId` 解包、DB before 快照 `.catch` 退化等参考实现见插件 `references/linkage-assert-either.md`（项目内若已有跑绿的联动 spec 与 `_db.ts`/`_helpers.ts`，优先参照项目内的）。DB 分支独立可用性用 `E2E_SIMULATE_API_FAIL=1` 实证。
 
 **代码三轮检查**：
-1. `npx tsc --noEmit --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom <test_dir>/<模块>/*.spec.ts`
+1. `cd <e2e_root> && npx tsc --noEmit --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom <test_dir>/<模块>/*.spec.ts`（在 e2e_root 下才能解析到 `@playwright/test` 类型）
 2. 对照计划逐条核对步骤与 API（特别：`update` 要排除 `update-status`；waitForResponse 必须在动作**前**注册）
 3. UI 库/表格库陷阱复查 → 逐条对照本 skill 目录 `known-traps.md` + 配置里的 `traps_extra`
 
@@ -161,7 +171,7 @@ description: Use when the user asks to run existing Playwright E2E tests, create
 - 「跑现有 + Heal」模式：跑现有测试发现失败 → 直接进入 Healer（**不**跳 Planner/Generator）
 - 「跑现有（不修）」模式：**永不触发**
 
-先实跑全量收集失败（`--reporter=line`），把失败清单 + `test-results/*/error-context.md` 磁盘路径交给 healer，并写入防停滞纪律与已知陷阱表。要求：只修定位器/等待/文案，**不得弱化断言**；修一个用例立刻单跑验证（`-g "用例名"`）。
+先实跑全量收集失败（`--reporter=line`），把失败清单 + `<e2e_root>/<test_dir>/<模块>/test-results/*/error-context.md` 磁盘路径交给 healer，并写入防停滞纪律与已知陷阱表。要求：只修定位器/等待/文案，**不得弱化断言**；修一个用例立刻单跑验证（`-g "用例名"`）。
 
 **三轮验证**：修复后全量绿 → 再全量绿一次 → 主会话独立复跑一次绿。偶发抖动（如 hover 未展开）不许靠重跑糊弄，加重试机制根治。
 
@@ -177,7 +187,10 @@ description: Use when the user asks to run existing Playwright E2E tests, create
 
 | 错误 | 后果 |
 |------|------|
-| **不检查本地直接 `playwright install`** | 本地已有可用 chromium（其他 revision）仍白下载几百 MB；必须先走 Pre-flight 第 1 条三段判断 |
+| **不检查本地直接 `playwright install`** | 本地已有可用 chromium（其他 revision）仍白下载几百 MB；必须先走 Pre-flight 第 2 条三段判断；无头缺 headless shell 时用 `channel: 'chromium'` 复用完整版 |
+| **在项目根直接跑 playwright（依赖在 e2e_root 子目录）** | 回退到全局 playwright 或触发 npx 下载，报 `two different versions of @playwright/test` / 找不到 config；一律 `cd <e2e_root> && <PKG> playwright ...` |
+| **`npm exec playwright test --list` 不带 `--`** | `--list` / `--reporter` 被 npm 自己吞掉，变成无参真跑（开浏览器跑全部用例）；npm 的前缀必须是 `npm exec --` |
+| **`npm run x --silent && y` 做 Node 版本守卫** | npm 6 的 `--silent` 连子脚本的错误信息一起吞掉，只看到 ELIFECYCLE；用 npm 原生 `pree2e` 钩子，失败即中止主脚本 |
 | 四个 suite 并行派发生成代理 | 共用单浏览器会话，互相打架 |
 | 生成后直接交付不跑 tsc | `await` 层级错误这类低级 bug 混进去 |
 | 计划里写臆造的 placeholder | 首轮大面积失败 |
@@ -187,7 +200,7 @@ description: Use when the user asks to run existing Playwright E2E tests, create
 | **「跑现有 + Heal」全绿后没复跑两次就交付** | 与生成模式相同：三轮验证不可省 |
 | **跳过 Phase 0 直接 Planner**（生成模式且 linkage.map.md 缺失、backend 可用时） | 跨模块联动永远测不到，Coverage Matrix 无 LINK 行可追溯 |
 | **以「PRD 未写」为由跳过 LINK 条目** | 违反用户固化优先级规则：REQ 优先、LINK 必须补充进 Coverage Matrix |
-| **环境慢窗口把连环超时当用例缺陷修** | 先探环境延迟（Pre-flight 第 5 条），环境级失败（全部超时、无断言/定位错误）择时重跑或 `--retries=2`，别乱改用例 |
+| **环境慢窗口把连环超时当用例缺陷修** | 先探环境延迟（Pre-flight 第 7 条），环境级失败（全部超时、无断言/定位错误）择时重跑或 `--retries=2`，别乱改用例 |
 | **DB 断言漏 tenant_id/deleted 过滤或手写 SQL 绕开 queryRow 类助手** | 串租户数据误判——queryRow 已强制注入 `tenant_id = ? AND deleted = 0`，禁止绕开 |
 | **双验证写成 AND 语义（两个都过才过）/ DB 状态列按数字码断言** | 规则是 API OR DB **任一通过即过**（AND 会重新引入权限依赖）；DB 状态列实存枚举名（如 `'PARTIAL_WRITE_OFF'`）不是数字码 |
 

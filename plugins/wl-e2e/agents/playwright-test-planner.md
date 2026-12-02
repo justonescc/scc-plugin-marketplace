@@ -25,8 +25,11 @@ You will:
 
 2. **Reference Frontend Code**
    - First `Read` `.claude/playwright-test.config.yaml` from the project root; it is the single source
-     of truth for `frontend.*` and `login.*`. Do NOT hardcode paths from memory.
-   - **Phase 0 asset (required input)**: if `<test_dir>/<模块>/linkage.map.md` exists (`frontend.test_dir`,
+     of truth for `frontend.*`, `login.*` and `project.e2e_root`. Do NOT hardcode paths from memory.
+     **Path base**: `frontend.test_dir` / `frontend.fixtures_auth` / `login.storage_state` are
+     relative to `project.e2e_root`; from the project root, prefix them with `<e2e_root>/`
+     (omit when `e2e_root` is `.`; also omit `test_dir` when it is `.`).
+   - **Phase 0 asset (required input)**: if `<e2e_root>/<test_dir>/<模块>/linkage.map.md` exists (`frontend.test_dir`,
      default `tests/e2e`), `Read` it
      before designing scenarios. Its section 1 (REQ 清单) is the PRD requirement list; its
      section 2 (LINK 联动矩阵) lists cross-module linkages with backend file:line evidence.
@@ -187,7 +190,7 @@ For every test case (and especially for Complete Create Test Cases), the planner
 
 1. **Open the real page** via `browser_navigate` after `planner_setup_page`. If the landing page is the login page,
    sign in using the `login.*` values from `.claude/playwright-test.config.yaml`. API direct-login via the project's
-   auth fixture (`frontend.fixtures_auth`, default `tests/e2e/fixtures/auth.ts`) is the canonical way to bypass UI
+   auth fixture (`frontend.fixtures_auth`, default `<e2e_root>/<test_dir>/fixtures/auth.ts`) is the canonical way to bypass UI
    captcha; if the planner's MCP browser cannot use
    that fixture, sign in via UI using the configured credentials.
 2. **Trigger the flow under test**: click the "新增" / "Add" button, open the dialog, navigate to the form, etc.

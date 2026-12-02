@@ -83,8 +83,15 @@ patterns. Those definitions are authoritative for this healer as well.
 
 - `Read` `.claude/playwright-test.config.yaml` from the project root. It is the single source of
   truth for `frontend.*`, `login.*`, `project.*` and `backend.*` values (`test_dir`, `pkg_manager`,
-  `api_prefix`, `ui_lib`, `fixtures_auth`, login values). Do NOT rely on hardcoded values from
+  `e2e_root`, `api_prefix`, `ui_lib`, `fixtures_auth`, login values). Do NOT rely on hardcoded values from
   memory or from the failing test if they diverge from the config.
+- **Path base / execution dir**: `test_dir`, `fixtures_auth` and `login.storage_state` are relative
+  to `project.e2e_root` (default `.`); prefix with `<e2e_root>/` when reading/writing from the
+  project root (omit when `.`). **Every playwright command runs with e2e_root as cwd** —
+  `cd <e2e_root> && <PKG> playwright test <test_dir>/<category> --reporter=list`, where `<PKG>` is
+  `npm exec --` for npm (the `--` is mandatory), `pnpm exec` for pnpm, `yarn` for yarn, `bunx` for bun.
+  Running from the project root falls back to a global playwright or npx and fails with
+  `two different versions of @playwright/test`.
 
 # Frontend Code Reference (scan frontend code before any edit)
 
@@ -230,10 +237,12 @@ Only after every failing test passes inline verification:
 1. `browser_close`.
 2. Report to the user: root cause per test, fix per test (file:line + what changed), and the
    recommendation that the user run the actual spec file once themselves via
-   `SHARE_BROWSER=true <pkg_manager> exec playwright test <test_dir>/<category> --reporter=list`
+   `cd <e2e_root> && SHARE_BROWSER=true <PKG> playwright test <test_dir>/<category> --reporter=list`
    for final confirmation (since inline verification is a reconstruction, not the actual test
-   runner). `<pkg_manager>` from `project.pkg_manager` (default pnpm), `<test_dir>` from
-   `frontend.test_dir` (default tests/e2e).
+   runner). `<PKG>` from `project.pkg_manager` (`npm exec --` / `pnpm exec` / `yarn` / `bunx`,
+   default pnpm), `<test_dir>` from `frontend.test_dir` (default tests/e2e), `<e2e_root>` from
+   `project.e2e_root` (default `.`). Failure artifacts live at
+   `<e2e_root>/<test_dir>/<模块>/test-results/*/error-context.md` (per-module projects).
 
 ## Failure patterns unique to shared-browser mode
 

@@ -1,12 +1,15 @@
 /**
- * 登录 fixture 模板 — `/wl-e2e:init` 按项目 config 生成到 `<test_dir>/fixtures/auth.ts`
+ * 登录 fixture 模板 — `/wl-e2e:init` 按项目 config 生成到 `<e2e_root>/<test_dir>/fixtures/auth.ts`
  * （本文件是模板：`<...>` 占位符由 init 替换为 config 实际值，凭据一律运行期读取，不入库）
  *
- * 设计要点（来自 ERP 试点实测）：
- *   1. 凭据从 process.env / .env.e2e.local 读取 —— 模板与生成的 spec 里都不出现明文
- *   2. hash 路由 goto 不重载文档、存量过期令牌会把 /login 异步弹回主页 → 统一「清 localStorage + reload」
- *   3. 登录成功后落盘 storageState（storageState 方案），playwright.config 检测到文件后自动注入
- *   4. 项目有额外登录步骤（滑块/验证码/租户下拉）→ 在 extraLoginSteps() 里实现
+ * 设计要点（ERP 试点 + monorepo 试点实测）：
+ *   1. 凭据从 process.env / <e2e_root>/.env.e2e.local 读取 —— 模板与生成的 spec 里都不出现明文；
+ *      判空用 `||` 不用 `??`：init 生成的骨架是 `KEY=`（空字符串），`??` 拦不住
+ *   2. 所有路径按本文件位置解析（`__dirname`），不依赖 playwright 的启动 cwd
+ *   3. hash 路由 goto 不重载文档、存量过期令牌会把 /login 异步弹回主页 → 统一「清 localStorage + reload」
+ *   4. 登录成功后落盘 storageState（storageState 方案），playwright.config 检测到文件后自动注入
+ *   5. 登录失败先到先得：离开 /login 即成功；错误提示先出现则带着文案失败，不干等 30s 超时
+ *   6. 项目有额外登录步骤（滑块/验证码/租户下拉）→ 在 extraLoginSteps() 里实现
  *
  * 用法（业务 spec 内）：
  *   import { login, STORAGE_STATE_PATH } from '../fixtures/auth'
@@ -14,16 +17,28 @@
  *   await login(page, { saveState: false })  // 只登录不落盘
  */
 
+import { readFileSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { Page } from '@playwright/test'
 
+/* ---------- 路径基准：e2e_root（按本文件位置向上，不受启动 cwd 影响） ---------- */
+
+/** 从 fixtures/ 目录到 e2e_root 的相对路径（init 按 test_dir 深度填：test_dir="." → '..'；tests/e2e → '../..'） */
+const E2E_ROOT = path.resolve(__dirname, '<e2e_root.from_fixtures>')
+
+/** 登录态存储文件（config: login.storage_state，相对 e2e_root；确保所在目录已 gitignore） */
+export const STORAGE_STATE_PATH = path.resolve(E2E_ROOT, '<login.storage_state>')
+
+/** 本地凭据文件（config 中 ${E2E_*} 的实值所在；e2e_root/.env.e2e.local，已 gitignore） */
+const LOCAL_ENV_FILE = path.join(E2E_ROOT, '.env.e2e.local')
+
 /* ---------- 运行期凭据（禁止在此出现明文） ---------- */
 
 // 轻量 .env.e2e.local 读取（无 dotenv 依赖；进程环境变量优先）
-function loadLocalEnv(file = '.env.e2e.local'): void {
+function loadLocalEnv(file = LOCAL_ENV_FILE): void {
   try {
-    const text = require('node:fs').readFileSync(path.resolve(process.cwd(), file), 'utf-8')
+    const text = readFileSync(file, 'utf-8')
     for (const line of text.split('\n')) {
       const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/)
       if (m && !(m[1] in process.env)) process.env[m[1]] = m[2]
@@ -46,19 +61,32 @@ export interface LoginOptions {
 
 /* ---------- 从 config 映射的常量（init 替换） ---------- */
 
-/** 登录页地址（config: login.url） */
-export const LOGIN_URL = '<login.url>'
+/** 登录页地址（config: login.url；可用 E2E_LOGIN_URL 覆盖） */
+export const LOGIN_URL = process.env.E2E_LOGIN_URL || '<login.url>'
 
-/** 登录态存储文件（config: login.storage_state；确保 <test_dir>/.auth 已 gitignore） */
-export const STORAGE_STATE_PATH = path.resolve(process.cwd(), '<login.storage_state>')
+/** 表单字段定位（config: login.fields.*） */
+const TENANT_INPUT = '<login.fields.tenant>'
+const USERNAME_INPUT = '<login.fields.username>'
+const PASSWORD_INPUT = '<login.fields.password>'
+
+/** 登录按钮（config: login.submit_button）— el-button 渲染为 <button type="button">，不是 type=submit，按 class/文案定位 */
+const SUBMIT_BUTTON = '<login.submit_button>'
+
+/** 登录失败时页面的错误提示节点：element-ui / element-plus 用下面这个；
+ *  ant-design-vue → '.ant-message-error, .ant-notification-notice-error'；naive-ui → '.n-message--error-type'。
+ *  按项目 ui_lib 调整；没有错误提示组件的项目留空字符串即退化为纯等 URL 离开 /login。 */
+const ERROR_TOAST_SELECTOR = '.el-message--error, .el-notification'
+
+/** 登录成功后 localStorage 应出现的 token key（config: login.token_keys；空数组 = 不断言） */
+export const TOKEN_KEYS: string[] = <login.token_keys>
 
 /* ---------- 登录主流程 ---------- */
 
 export async function login(page: Page, opts: LoginOptions = {}): Promise<void> {
   const {
-    tenant = process.env.E2E_TENANT ?? '',
-    username = process.env.E2E_USERNAME ?? (() => { throw new Error('缺少 E2E_USERNAME（检查 .env.e2e.local）') })(),
-    password = process.env.E2E_PASSWORD ?? (() => { throw new Error('缺少 E2E_PASSWORD（检查 .env.e2e.local）') })(),
+    tenant = process.env.E2E_TENANT || '',
+    username = process.env.E2E_USERNAME || (() => { throw new Error('缺少 E2E_USERNAME（检查 e2e_root 下 .env.e2e.local）') })(),
+    password = process.env.E2E_PASSWORD || (() => { throw new Error('缺少 E2E_PASSWORD（检查 e2e_root 下 .env.e2e.local）') })(),
     saveState = true,
     maxRetries = 5
   } = opts
@@ -69,11 +97,17 @@ export async function login(page: Page, opts: LoginOptions = {}): Promise<void> 
   await page.evaluate(() => localStorage.clear())
   await page.reload()
 
-  // 填表（定位器来自 config login.fields.*；租户字段按项目有无自行增删）
-  await page.locator('<login.fields.tenant>').waitFor({ state: 'visible', timeout: 15_000 })
-  if (tenant) await page.locator('<login.fields.tenant>').fill(tenant)
-  await page.locator('<login.fields.username>').fill(username)
-  await page.locator('<login.fields.password>').fill(password)
+  // 用户名输入框必定存在，先等它；租户字段按项目有无条件填写（多租户项目 tenantEnable 开启时才渲染）
+  await page.locator(USERNAME_INPUT).waitFor({ state: 'visible', timeout: 15_000 })
+  if (TENANT_INPUT) {
+    const tenantInput = page.locator(TENANT_INPUT)
+    if ((await tenantInput.count()) > 0) {
+      if (!tenant) throw new Error('登录页要求租户/企业名称但缺少 E2E_TENANT')
+      await tenantInput.fill(tenant)
+    }
+  }
+  await page.locator(USERNAME_INPUT).fill(username)
+  await page.locator(PASSWORD_INPUT).fill(password)
 
   // 项目额外登录步骤（config: login.extra）——滑块验证码、短信验证码等。
   // 需要识别图片的滑块（如 AJ-Captcha blockPuzzle）：底图与拼块小图做模板匹配定位缺口 x，
@@ -81,10 +115,18 @@ export async function login(page: Page, opts: LoginOptions = {}): Promise<void> 
   // 若额外步骤在点击「登录」之后触发（弹窗式），把 submit 放到 extraLoginSteps 之前处理。
   await extraLoginSteps(page, maxRetries)
 
-  await page.locator('<login.submit_button>').first().click()
+  await page.locator(SUBMIT_BUTTON).first().click()
 
-  // 成功判定：URL 离开 /login（hash 路由适用）；按项目改为跳转页/欢迎语断言
-  await page.waitForURL((u) => !u.href.includes('/login'), { timeout: 30_000 })
+  // 先到先得：URL 离开 /login 即成功（hash 路由适用）；错误提示先出现则带着文案失败，避免干等超时
+  const leftLogin = page.waitForURL((u) => !u.href.includes('/login'), { timeout: 30_000 }).then(() => 'url' as const)
+  const errorToast = ERROR_TOAST_SELECTOR
+    ? page.locator(ERROR_TOAST_SELECTOR).first().waitFor({ state: 'visible', timeout: 30_000 }).then(() => 'error' as const)
+    : new Promise<'error'>(() => { /* 无错误提示节点：永不胜出，只等 URL */ })
+  const winner = await Promise.race([leftLogin, errorToast])
+  if (winner === 'error') {
+    const text = await page.locator(ERROR_TOAST_SELECTOR).first().innerText()
+    throw new Error(`登录失败：页面提示「${text}」（检查 E2E_TENANT / E2E_USERNAME / E2E_PASSWORD）`)
+  }
 
   if (saveState) {
     await fs.mkdir(path.dirname(STORAGE_STATE_PATH), { recursive: true })
@@ -94,5 +136,5 @@ export async function login(page: Page, opts: LoginOptions = {}): Promise<void> 
 
 /** 额外登录步骤（无则空实现；init 检测到项目有滑块/验证码时在此生成骨架） */
 async function extraLoginSteps(_page: Page, _maxRetries: number): Promise<void> {
-  /* 空实现：默认项目账号密码直登 */
+  /* 空实现：账号密码直登 */
 }
