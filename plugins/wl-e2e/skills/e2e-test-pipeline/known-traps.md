@@ -80,6 +80,10 @@
 | **`el-button` 渲染为 `<button type="button">`**，不是 `type=submit`；`el-input` 无 `name` 属性 | 按钮按 class/文案定位（如 `button.loginBtn`）；输入框按 `placeholder` / `type=password` 定位 |
 | **多租户首字段「企业名称」必填**（`v-if="tenantEnable"`） | config 配 `login.fields.tenant` + `login.tenant: ${E2E_TENANT}`；fixture 用 `count() > 0` 条件填写，非多租户环境自动跳过 |
 | **路由 history 模式**（非 hash） | 成功判定是 URL pathname 离开 `/login`（不是 `#/login`）；未登录访问业务页被守卫重定向到 `/login?redirect=...` |
+| **SSO 链路用「离开 /login」判成功**（`login.flow: sso`，守卫 `SSOLogin()` 跳外部门户） | 全程 URL 不经过 `/login`：goto 入口一返回（URL 是 `/`，不含 `/login`）就误判成功，表单还没填。用 `auth-fixture-sso-template.ts`：先 `waitForURL` 到门户域 → 操作 → 成功 = URL 回到被测 origin；回调页（如 `/selectCard` 选公司）操作完、URL 离开 `callback_path` 后才算 `isLoginComplete`；storageState 在回调页操作**之后**才落盘（token 由回调页写入） |
+| **门户表单有必做步骤，不做则登录按钮 `:disabled`**（如勾《用户协议》checkbox，`:disabled="!canSubmit"`） | config `login.sso.pre_submit` 列定位器（如 `['.el-checkbox']`）；fixture 对含 checkbox 的元素「确保勾选」（先 `isChecked()` 再 click，避免取消），其余直接 click。init B9 9c 扫门户表单的按钮禁用条件 |
+| **门户的验证码开关 / UI 库 / 租户来源与被测前端无关** | 单独探门户自己的 `.env*`（`VITE_APP_CAPTCHA_ENABLE` 常默认 true、被测前端是 false）；门户可能是 element-plus 而被测是 element-ui → `login.sso.error_toast` 按门户 UI 库定；门户常无租户输入框（租户来自门户 env `VITE_APP_DEFAULT_LOGIN_TENANT`）→ `login.fields.tenant` 留空 |
+| **SIT / 内网地址是 http，探活用了 https** | init B9 探活用 env 里写的 scheme；https 不通先试 http，再不通才判「环境没起」。`login.url` 填被测前端入口（守卫自动跳门户），不填门户 URL（跳转参数含 clientSecret 不能入库） |
 | **多标签页共享 localStorage 的会话身份判定**（按 REFRESH_TOKEN 判「被挤掉」） | `workers: 1` + `fullyParallel: false` 串行；同一账号的 spec 共享一份 storageState |
 | **qiankun 微前端** | 子应用挂载在主应用 DOM 内可直接定位；子应用路由跳转可能触发主应用守卫重定向，用例开头统一回到目标页 |
 | **运行产物散在项目根**（`test-results/`、`playwright-report/`） | 模板 config 把 `<test_dir>` 下每个含 spec 的一级目录变成一个 project，产物落各自 `<test_dir>/<模块>/test-results/`；HTML 报告固定在 `<e2e_root>/playwright-report/`（按次生成） |

@@ -1,6 +1,8 @@
 /**
- * 登录 fixture 模板 — `/wl-e2e:init` 按项目 config 生成到 `<e2e_root>/<test_dir>/fixtures/auth.ts`
- * （本文件是模板：`<...>` 占位符由 init 替换为 config 实际值，凭据一律运行期读取，不入库）
+ * 登录 fixture 模板 · 本地直交流 — `/wl-e2e:init` 在 config `login.flow: local` 时按本模板生成到 `<e2e_root>/<test_dir>/fixtures/auth.ts`
+ * （本文件是模板：`<...>` 占位符由 init 替换为 config 实际值，凭据一律运行期读取，不入库。
+ *   被测前端跳外部门户登录的 SSO 项目（`login.flow: sso`）用 auth-fixture-sso-template.ts，不要用本文件——
+ *   本模板的成功判定是「URL 离开 /login」，SSO 链路不经过 /login 会立即误判）
  *
  * 设计要点（ERP 试点 + monorepo 试点实测）：
  *   1. 凭据从 process.env / <e2e_root>/.env.e2e.local 读取 —— 模板与生成的 spec 里都不出现明文；
@@ -80,6 +82,14 @@ const ERROR_TOAST_SELECTOR = '.el-message--error, .el-notification'
 /** 登录成功后 localStorage 应出现的 token key（config: login.token_keys；空数组 = 不断言） */
 export const TOKEN_KEYS: string[] = <login.token_keys>
 
+/* ---------- 成功判定（login spec 与本 fixture 共用，避免两边判定不一致） ---------- */
+
+/** 登录完成 = URL 离开 /login —— hash（/#/login）与 history（/login?redirect=...）路由都适用。
+ *  仅适用于本地直登；SSO 项目见 auth-fixture-sso-template.ts 的 isLoginComplete（判定回到被测 origin 且离开回调页） */
+export function isLoginComplete(url: URL): boolean {
+  return !url.href.includes('/login')
+}
+
 /* ---------- 登录主流程 ---------- */
 
 export async function login(page: Page, opts: LoginOptions = {}): Promise<void> {
@@ -118,7 +128,7 @@ export async function login(page: Page, opts: LoginOptions = {}): Promise<void> 
   await page.locator(SUBMIT_BUTTON).first().click()
 
   // 先到先得：URL 离开 /login 即成功（hash 路由适用）；错误提示先出现则带着文案失败，避免干等超时
-  const leftLogin = page.waitForURL((u) => !u.href.includes('/login'), { timeout: 30_000 }).then(() => 'url' as const)
+  const leftLogin = page.waitForURL(isLoginComplete, { timeout: 30_000 }).then(() => 'url' as const)
   const errorToast = ERROR_TOAST_SELECTOR
     ? page.locator(ERROR_TOAST_SELECTOR).first().waitFor({ state: 'visible', timeout: 30_000 }).then(() => 'error' as const)
     : new Promise<'error'>(() => { /* 无错误提示节点：永不胜出，只等 URL */ })

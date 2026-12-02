@@ -60,19 +60,32 @@ health_check:
   slow_threshold_ms: 3000  # API 单请求超过该值视为「慢窗口」，提示择时重跑
 
 # ---- 登录（storageState 方案）----
+# login.flow 由 init Step 1 B9「登录链路探测」判定，决定 fixture 用哪个模板（init 按 flow 选，不要手改）：
+#   local — 被测前端自己的登录页，账号密码直登，成功 = URL 离开 /login（references/auth-fixture-template.ts）
+#   sso   — 被测前端守卫跳外部门户登录，成功 = URL 回到被测 origin 且离开回调页（references/auth-fixture-sso-template.ts）
+#           同一仓库 dev 常关 SSO、sit/prod 常开——flow 跟着「目标环境」走，换环境要同步改 flow / sso / fields
 login:
-  url: ""               # 登录页地址（浏览器打开的完整 URL，含协议与端口）
-  fields:               # 表单字段定位（CSS 或 locator 表达式）；tenant 字段仅在多租户项目需要
+  flow: local           # local | sso
+  url: ""               # 登录入口地址（浏览器打开的完整 URL，含协议与端口）；sso 时填被测前端入口（守卫自动跳门户），
+                        # 不要填门户 URL（SSO 跳转参数含 clientSecret，不能入库）
+  fields:               # 表单字段定位（CSS 或 locator 表达式）；tenant 字段仅在多租户项目需要；sso 时填**门户**表单的定位器
     tenant: ""
     username: 'input[name="username"]'
     password: 'input[type="password"]'
   submit_button: 'button[type="submit"]'
-  tenant: ""            # 多租户企业名称，可写 ${E2E_TENANT}；非多租户留空
+  tenant: ""            # 多租户企业名称，可写 ${E2E_TENANT}；非多租户留空；sso 门户无租户输入框时留空
   username: "${E2E_USERNAME}"   # 实际值在 e2e_root/.env.e2e.local
   password: "${E2E_PASSWORD}"   # 实际值在 e2e_root/.env.e2e.local
   storage_state: tests/e2e/.auth/storage_state.json  # 登录态落盘文件（相对 e2e_root；确保所在目录已 gitignore）
   token_keys: []        # 登录成功后 localStorage 里应出现的 token key（如 ["ACCESS_TOKEN"]）；
-                        # 非空时 login spec 断言 storageState 含这些 key；空 → 只断言 URL 离开 /login
+                        # 非空时 login spec 断言 storageState 含这些 key；空 → 只断言 isLoginComplete
+  sso:                  # 仅 flow=sso 时填（init 探测门户源码 / env 后填入；flow=local 留空）
+    portal_host: ""     # 门户域名（如 sit.accounts.example.com）：fixture goto 入口后 waitForURL 到此域再操作
+    portal_ui_lib: ""   # 门户 UI 库（可能与被测前端不同，如被测 element-ui / 门户 element-plus）→ 决定 error_toast
+    pre_submit: []      # 点登录前的必做步骤，每项一个定位器：含 checkbox 的元素确保勾选（如 ['.el-checkbox'] 勾《用户协议》），否则 click
+    callback_path: ""   # 登录成功回调到被测前端的页面路径（SSOLogin 的 redirectUri，如 /selectCard 选公司页）；空 = 直接进系统
+    callback_action: "" # 回调页要点击的元素（如 .company 第一张公司卡片）；空 = 无
+    error_toast: ""     # 门户登录失败的错误提示节点（element-*: '.el-message--error, .el-notification'）；空 = 只等 URL
   extra: {}             # 项目额外步骤，如：{ slider_captcha: true, pre_click: 'xxx' }
 
 # ---- DB 直查验证（可选；不可用则纯 API 验证） ----

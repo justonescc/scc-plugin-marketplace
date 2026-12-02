@@ -36,8 +36,25 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
 5. **前端根与包管理器**：找 `package.json`——**多个候选（monorepo 多前端）时列出含 `src/views` 的那些，Step 2 让用户选 `frontend.root`，不要自己挑**；选中后看 `packageManager` 字段 / lockfile（pnpm-lock.yaml → pnpm、yarn.lock → yarn、bun.lockb → bun、package-lock.json → npm）；依赖里找 UI 库（element-plus / element-ui / ant-design-vue / naive-ui…）与表格库（vxe-table…）
 6. **views_root / vue_dirs**：`src/views` 是否存在，业务页面按什么域组织（列出一级子目录）
 7. **E2E 现状与已有产物达标检查**：`playwright.config.ts` 是否存在（根与候选 e2e_root 都看）；`tests/e2e/`（或 config 的 testDir）是否存在、下面有哪些模块目录、`fixtures/`、`.auth/`、auth spec 是否已存在；`.auth` 是否已进 .gitignore。**已有产物逐项标记达标 / 不达标**：`package.json` 的 devDependencies 有没有 `@playwright/test`、`@types/node`、`typescript`；`playwright.config.ts` 有没有 `E2E_CHROMIUM_EXECUTABLE` 与 `moduleProjects`；`tsconfig.json` 有没有。不达标的 Step 3 跳过时不装作没事，汇总里给补丁
-8. **后端仓库**：config 里 `backend.repo_path` 候选——上级目录找同族后端仓库（`*/src/main/java` + `pom.xml`/`build.gradle`）；同仓 monorepo 则直接是子目录；找不到 → 留空（REQ-only 模式）
-9. **登录方式**：找登录页源码（`src/views/Login.vue` / `src/views/login.vue` 或路由 `/login`）确认字段定位器（el-input 等组件库通常无 `name` 属性，按 `placeholder` / `type` 定位；`el-button` 渲染为 `<button type="button">` 不是 `type=submit`，按 class/文案定位）、有无租户/企业名称首字段、有无滑块/验证码（`Verifition`/`captcha` 类组件）、路由模式（hash / history）、成功跳转判定、token 存储的 localStorage key。**SSO 探测**：grep `VUE_APP_SSO` / `SSO` / 跳转到外部登录域（`location.href =` 指向非本站 origin）——SSO 开启的环境登录页不在本仓库（如统一登录门户），fixture 完全不同，Step 2 必须问目标环境
+8. **后端仓库**：config 里 `backend.repo_path` 候选——上级目录找同族后端仓库（`*/src/main/java` + `pom.xml`/`build.gradle`）；同仓 monorepo 则直接是子目录；找不到 → 留空（REQ-only 模式）。**探到后记下的是项目根相对路径，`backend.repo_path` 要的是相对 `frontend.root` 的**（schema 约定）：Step 2 选定 frontend.root 后换算——`node -e "console.log(require('path').relative('<frontend.root>', '<后端目录>'))"`，monorepo 里两者是同级子目录时结果是 `../<后端>`；直接抄项目根相对路径会让 Linkage Miner 找不到后端、静默退化成 REQ-only
+9. **★ 登录链路探测（决定 `login.flow` 与 fixture 模板，逐项落结论；不要预设「本地账号密码直登」）**
+   - **9a 判定 flow**：在前端 `src/` grep `VUE_APP_SSO` / `SSO` / `SSOLogin` / `ssoLogin` / `VUE_APP_SUB_LOGIN_URL`，以及路由守卫（`permission*.js` / `router/*.ts`）里 `location.href =` 跳向**非本站 origin**。有 SSO 机制 ≠ 开启：读前端各 `.env.<profile>` 里 `VUE_APP_SSO` 的实际值（同一仓库常 dev=0 / sit=1），**flow 跟目标环境走，Step 2 必须问目标环境**；无 SSO 机制 → flow=`local`
+   - **9b flow=`local`**（被测前端自己的登录页）：找登录页源码（`src/views/Login.vue` / `login.vue` 或路由 `/login`）确认字段定位器（el-input 等组件库通常无 `name` 属性，按 `placeholder` / `type` 定位；`el-button` 渲染为 `<button type="button">` 不是 `type=submit`，按 class/文案定位）、有无租户/企业名称首字段（`v-if="tenantEnable"`）、有无滑块/验证码（`Verifition` / `captcha` 类组件，开关看**目标环境**的 `VUE_APP_CAPTCHA_ENABLE`）、路由模式（hash / history）、成功跳转判定（离开 `/login`）、token 存储的 localStorage key
+   - **9c flow=`sso`**（守卫跳外部门户）——链路上**每个节点都要探**，探完产出一张链路表（Step 2 原文贴给用户确认）：
+
+     | 节点 | 探什么 | 落到 config |
+     |------|--------|------------|
+     | 入口 | 被测前端在目标环境的访问地址（从 env / 部署配置推；**scheme 用 env 里写的，别默认 https**） | `login.url` / `health_check.url` |
+     | 跳转 | `SSOLogin()` 类函数：门户地址变量（`VUE_APP_SUB_LOGIN_URL` 等）在目标环境 env 的值 → 取域名；`redirectUri` 拼的是 `<origin> + 哪个路径`；clientId 记下，**clientSecret 不记、不入任何文件** | `login.sso.portal_host` / `callback_path` |
+     | 门户表单 | 门户在同仓（如 `wlclouds-sub-login/`）→ 找它的登录表单组件，探账号/密码定位器、登录按钮 class、**租户是输入框还是门户 env 决定**（`VITE_APP_DEFAULT_LOGIN_TENANT` 一类）、**点登录前的必做步骤**（协议勾选 checkbox、`:disabled="!canSubmit"` 这类按钮禁用条件、必须停在哪个 tab）；门户不在同仓 → 只能探到跳转目标，字段留空、Step 2 让用户补或冒烟时对照门户页面填 | `login.fields.*` / `submit_button` / `sso.pre_submit` |
+     | 门户 UI 库 | 门户 `package.json` 的组件库依赖（常与被测前端不同：被测 element-ui / 门户 element-plus）→ 错误提示节点 | `login.sso.portal_ui_lib` / `error_toast` |
+     | 门户验证码 | **门户自己的** `.env*` 里 `VITE_APP_CAPTCHA_ENABLE` / `VUE_APP_CAPTCHA_ENABLE`（与被测前端的开关无关，被测关了门户可能开）→ 开则 fixture 留滑块骨架并注明 | `traps_extra` |
+     | 回调页 | `redirectUri` 指向的被测前端页面源码（如 `selectCard.vue`）：是否需要操作才能进系统（选公司卡片）、点击目标 class、只属一家公司时是否自动跳过 | `login.sso.callback_action` |
+     | 路由 | 被测前端与门户各自的 hash / history（影响 waitForURL 写法、reload 是否丢参数） | `traps_extra` |
+     | token | 被测前端回调页（`sso.vue` 等）怎么用 code 换 token、存哪个 localStorage key | `login.token_keys` |
+
+   - **探活**：用 env 里的 scheme `curl -sI -m 5` 入口与门户，各记可达性；**https 不通先试 http**（SIT 内网地址常是 http），再不通才记「冒烟前需先起环境 / 确认地址」
+   - **链路表必须进 Step 2 确认**：9c 节点多、门户源码可能不在同仓，探测容易漏项；让用户看一眼链路再生成，比生成后冒烟失败再修便宜
 10. **已有配置**：项目根 `.claude/playwright-test.config.yaml`、候选 e2e_root 下 `.env.e2e.local`、项目根 `.mcp.json` 是否已存在
 11. **DB 直查可行性**：后端 dev 配置文件（`application-dev.yaml` 类）里有无 jdbc 数据源；测试机能否连（不确定就标「待验证」，`db_verify.enabled` 先 false）
 12. **被测环境与登录 URL**：`login.url` 候选从 `vue.config.js` / `vite.config.*` 的 `devServer.port` 推（推不出 → Step 2 问）；`curl -sI -m 3 <url>` 探活，通 → 记「可达」，不通 → 记「冒烟前需先起环境」
@@ -53,12 +70,13 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
 **第一批（布局与目标，最多 4 题）**：
 1. **★ e2e_root**：探测有信号 → 推荐「独立子目录 `e2e/`（推荐）」并说明理由（Node 冲突 / monorepo），备选「项目根 `.`」；无信号 → 推荐「项目根」，备选子目录
 2. **frontend.root / pkg_manager / ui_lib / test_dir**：多前端时让用户选 frontend.root；探测值作为推荐项；子目录布局下 test_dir 推荐 `"."`，**pkg_manager 固定 npm 不问**（init 生成的就是 npm 工程：scripts / `pree2e` / `npm install`；前端用 pnpm / yarn 不影响 e2e 子目录）
-3. **backend.repo_path**：探测到的候选 / 「无后端仓库（REQ-only）」
-4. **目标环境与登录地址**：`login.url` + `health_check.url`（探测值作推荐）；SSO 项目追加「本地 dev（账号密码直登）/ SIT-SSO（fixture 需另写，init 只出骨架）」
+3. **backend.repo_path**：探测到的候选（**已换算成相对 frontend.root**，见 B8）/ 「无后端仓库（REQ-only）」
+4. **目标环境与登录地址**：`login.url` + `health_check.url`（探测值作推荐）。**9a 探到 SSO 机制时此题必问**：选项按环境列（如「本地 dev（flow=local，账号密码直登）」/「SIT（flow=sso，门户 xxx）」），description 写该环境的入口地址、门户、验证码开关、scheme；`login.flow` 跟用户选的环境走，不是跟仓库里有没有 SSO 代码走
 
 **第二批（仅值有疑点时才问，同样最多 4 题）**：
 5. **db_verify.enabled**：默认 false（探测到 dev 配置且网络可达才推荐 true）
 6. **登录凭据的 env 变量名**：默认 `E2E_USERNAME` / `E2E_PASSWORD`（+ 多租户项目 `E2E_TENANT`），几乎不用问
+7. **★ 登录链路确认**（`flow=sso` **必问**；`local` 探测有疑点时才问）：把 9c 链路表**原文贴进 question**（入口 → 门户 → 表单字段 / 按钮 / 必做步骤 → 回调页 → 进系统），让用户逐节点核对。选项：「按探测结果生成（推荐）」/「门户字段我手动补」（门户不在同仓、字段探不到时）/「链路有误，我在备注里纠正」（选了就按备注改 config 再生成）。**不要跳过这题直接生成**：sso fixture 有五个节点，探错一处冒烟必挂，而用户看一眼链路只要十秒
 
 ## Step 3 — 生成（缺什么补什么，已存在一律跳过；安装与验证无条件执行）
 
@@ -66,7 +84,7 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
 
 **已存在文件的处理**：跳过并在汇总里说明「已存在，未改动」；Step 1 B7 标记「不达标」的在汇总里给出具体补丁（缺 `@playwright/test` / `@types/node` / `typescript` → `cd <R> && npm i -D @playwright/test@<PW_VER> @types/node@<Node 主版本> typescript`；旧 config 缺 `E2E_CHROMIUM_EXECUTABLE` / `moduleProjects` → 建议备份后按模板重生成，不要静默沿用）。
 
-1. **`.claude/playwright-test.config.yaml`**（核心产物，始终在项目根）：以插件 `references/config-defaults.yaml` 为模板，填入 Step 1/2 确认的值：`project.e2e_root`、`pkg_manager`（子目录布局固定 npm）、`ui_lib`；`frontend.*`（root / test_dir / fixtures_auth，后两者相对 e2e_root）；`login.*`（含 `fields.tenant`、`token_keys`）；`backend.*`；`db_verify.*`；`health_check.url`；**`traps_extra` 写入本次探测到的项目专属陷阱**（UI 库定位器特点、路由模式、多租户、微前端、SSO、Node 版本要求、执行位置、MCP 布局等）。敏感值（`login.username`/`login.password`/`login.tenant`/`db_verify.cred_source`）一律写 `${ENV_NAME}` 引用，不写明文
+1. **`.claude/playwright-test.config.yaml`**（核心产物，始终在项目根）：以插件 `references/config-defaults.yaml` 为模板，填入 Step 1/2 确认的值：`project.e2e_root`、`pkg_manager`（子目录布局固定 npm）、`ui_lib`；`frontend.*`（root / test_dir / fixtures_auth，后两者相对 e2e_root）；`login.flow` + `login.*`（含 `fields.tenant`、`token_keys`；flow=sso 时再填 `login.sso.*` 五项——`portal_host` / `portal_ui_lib` / `pre_submit` / `callback_path` / `callback_action` / `error_toast`，探不到的留空并在汇总列为待补）；`backend.*`（`repo_path` 用 B8 换算后的相对 frontend.root 路径）；`db_verify.*`；`health_check.url`；**`traps_extra` 写入本次探测到的项目专属陷阱**（UI 库定位器特点、路由模式、多租户、微前端、SSO 链路、门户验证码、scheme、Node 版本要求、执行位置、MCP 布局等）。敏感值（`login.username`/`login.password`/`login.tenant`/`db_verify.cred_source`）一律写 `${ENV_NAME}` 引用，不写明文；SSO 跳转参数里的 clientSecret 不进任何文件
 
 2. **★ 独立子目录布局（e2e_root ≠ "."）——根目录 package.json / .gitignore 一律不动**，在 `<R>/` 下生成：
    - **`<R>/package.json`**：`name: "<project>-e2e"`、`private: true`、`engines.node: ">=18"`、`devDependencies: { "@playwright/test": "<PW_VER>", "@types/node": "<Node 主版本>.x", "typescript": "^5" }`（`@playwright/test` 按 Step 1 A2 精确锁；`@types/node` + `typescript` 是流水线 `tsc` 校验的必需项——fixture 用到 `process` / `__dirname` / `node:fs`，缺了必报 `Cannot find name 'process'`，且 `npx tsc` 会去下载），scripts：
@@ -91,7 +109,11 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
      （编辑器类型提示 + `npx tsc --noEmit` 直接可用；参数与流水线「代码三轮检查」的 tsc 命令一致、非 strict，避免代理生成的 spec 满屏红）
    - **`<R>/playwright.config.ts`**：按插件 `references/playwright-config-template.ts` 生成，替换 `<test_dir>`（填 config 值）、`<login.storage_state>`、`<base_url>`（取 `login.url` 的 origin）
    - **`<R>/.env.e2e.local`**：按插件 `references/env-local-template.env` 生成（占位符：`<base_url>` / `<login.url>` / `<pw_ver>` / `<rev>` / `<browser.note>` / `<login.fields.order>` / `<tenant.note>`；非多租户项目删掉 `E2E_TENANT=` 行；值留空，提示用户自行填写）
-   - **登录 fixture 与 spec**：`frontend.fixtures_auth` 为空且无现成 auth spec → fixture 按插件 `references/auth-fixture-template.ts` 生成 `<R>/<test_dir>/fixtures/auth.ts`（占位符替换为 config 值；`<e2e_root.from_fixtures>` 填 fixtures 目录到 e2e_root 的相对路径，test_dir 为 `.` 时是 `..`、`tests/e2e` 时是 `../..`；错误提示节点按 ui_lib 调整；滑块/验证码段留骨架并注明「参照项目内已有实现补全」）；login spec 按插件 `references/login-spec-template.ts` 生成 `<R>/<test_dir>/auth/login.spec.ts`（`<fixtures.auth.import>` 填 auth 目录到 fixtures 的相对导入，test_dir 为 `.` 时是 `../fixtures/auth`、`tests/e2e` 时是 `../fixtures/auth`）
+   - **登录 fixture 与 spec**：`frontend.fixtures_auth` 为空且无现成 auth spec → **按 `login.flow` 选模板**生成 `<R>/<test_dir>/fixtures/auth.ts`：
+     - `flow=local` → `references/auth-fixture-template.ts`（成功判定「离开 /login」）
+     - `flow=sso` → `references/auth-fixture-sso-template.ts`（成功判定「回到被测 origin 且离开回调页」）。**不要拿 local 模板改造成 sso，也不要手写判定**：sso 模板的「等门户域 → 清门户 localStorage → pre_submit → 回到 origin 判定 → 回调页操作 → 之后才落盘」六处是有序的，缺一处冒烟必挂；local 模板的「离开 /login」在 sso 链路上 goto 一返回就误判成功
+     - 占位符替换为 config 值；`<e2e_root.from_fixtures>` 填 fixtures 目录到 e2e_root 的相对路径，test_dir 为 `.` 时是 `..`、`tests/e2e` 时是 `../..`；错误提示节点 local 按 `ui_lib`、sso 按 `login.sso.error_toast`（门户 UI 库）；滑块/验证码段留骨架并注明「参照项目内已有实现补全」
+     - login spec 按插件 `references/login-spec-template.ts` 生成 `<R>/<test_dir>/auth/login.spec.ts`（`<fixtures.auth.import>` 填 auth 目录到 fixtures 的相对导入，test_dir 为 `.` 时是 `../fixtures/auth`、`tests/e2e` 时是 `../fixtures/auth`）。**spec 对 flow 不敏感**：成功判定调 fixture 导出的 `isLoginComplete`，init 不要改写判定表达式
    - 写完 config 后回填 `frontend.fixtures_auth: <test_dir>/fixtures/auth.ts`
    - **★ `<项目根>/.mcp.json`（项目级，入库；两种布局都生成，已有则跳过）**——让 MCP 用 e2e 本地 playwright + 本目录 config（本插件 MCP 一律项目级，不走 user 级 `claude mcp add`）：
      ```json
@@ -148,5 +170,6 @@ npm run e2e:report        # HTML 报告在 <R>/playwright-report/
 - **★ MCP 状态按 Step 3 实测给动作**（两种布局统一，项目级；不是看 `claude mcp list` 的 Connected）：
   - 项目级 `.mcp.json` 已生成且 e2e_root 下 `test_list` 能列出测试 → 「重启 Claude Code，批准项目 MCP 后即可用」；`test_list` 失败 → 贴失败输出，核对 `.mcp.json` 的 args 是否为本地 cli + `--config`、`<R>/node_modules/@playwright/test/cli.js` 是否存在
   - 本机存在同名 user 级注册（Step 1 A4）→ 贴 `claude mcp remove playwright-test -s user`，说明「不要留两份；user 级在任何布局下都不推荐」；**不要**再给 `claude mcp add -s user` 命令，也不要换成 `npx @playwright/mcp@latest`（没有 `generator_*` / `planner_*` 工具）
-- **新机器剩余手动步骤**（按本次探测逐条列，没有的不列）：装 Node 20（若 Step 3 停在此处）/ 下载浏览器（含镜像命令）/ 填凭据 / 起被测环境 / 跑冒烟 / 补滑块或 SSO fixture / 删除本机同名 user 级 MCP 注册（若有）/ 重启 Claude Code 批准项目 MCP / 删掉与 e2e 冲突的根 `.nvmrc`
-- config 三层优先级一句话（会话内覆盖 > 项目 config > 插件默认）；提醒后续调路径直接编辑 `.claude/playwright-test.config.yaml`，无需重新 init
+- **★ 登录链路**（一行写清，flow=sso 时必列）：`login.flow` + 入口 → （门户 → 表单必做步骤 →）回调页 → 进系统；用了哪个 fixture 模板；**待补全项**逐条列（门户不在同仓导致字段探不到 / 门户验证码开但滑块未实现 / `login.sso.*` 留空的项），对应到 config 字段名
+- **新机器剩余手动步骤**（按本次探测逐条列，没有的不列）：装 Node 20（若 Step 3 停在此处）/ 下载浏览器（含镜像命令）/ 填凭据 / 起被测环境 / 跑冒烟 / 补滑块或 SSO 待补全项（见上一条）/ 删除本机同名 user 级 MCP 注册（若有）/ 重启 Claude Code 批准项目 MCP / 删掉与 e2e 冲突的根 `.nvmrc`
+- config 三层优先级一句话（会话内覆盖 > 项目 config > 插件默认）；提醒后续调路径直接编辑 `.claude/playwright-test.config.yaml`，无需重新 init；**换目标环境（dev ↔ sit）时 `login.flow` / `login.sso.*` / `login.fields.*` / `login.url` 要一起改，且 fixture 要换成对应 flow 的模板**（两套定位器不通用）

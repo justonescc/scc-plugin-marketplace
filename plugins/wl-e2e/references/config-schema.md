@@ -51,16 +51,23 @@
 | `backend.api_prefix` | string | 空 | REST 前缀（如 `/admin-api`）；mock route 写 `**${API_PREFIX}/xxx**` |
 | `health_check.url` | string | 空 | 被测环境入口 URL，Pre-flight 探延迟用；空 = 跳过 |
 | `health_check.slow_threshold_ms` | number | `3000` | 超过视为慢窗口，提示择时重跑 / `--retries=2` |
-| `login.url` | string | — | 登录页完整 URL |
-| `login.fields.tenant` | string | 空 | 多租户「企业名称」输入框定位；空 = 非多租户，fixture 跳过该字段 |
-| `login.fields.username` | string | `input[name="username"]` | 用户名输入框定位 |
-| `login.fields.password` | string | `input[type="password"]` | 密码输入框定位 |
+| `login.flow` | string | `local` | 登录链路类型，init Step 1 B9 探测判定：`local`（被测前端自己的登录页直登，成功 = 离开 `/login`）/ `sso`（守卫跳外部门户登录，成功 = 回到被测 origin 且离开回调页）。**决定 fixture 模板**（`auth-fixture-template.ts` / `auth-fixture-sso-template.ts`）。同一仓库 dev 常关 SSO、sit/prod 常开，flow 跟目标环境走 |
+| `login.url` | string | — | 登录入口完整 URL。`local` 填登录页；`sso` 填**被测前端入口**（守卫自动跳门户），不要填门户 URL（跳转参数含 clientSecret 不能入库） |
+| `login.fields.tenant` | string | 空 | 多租户「企业名称」输入框定位；空 = 非多租户，fixture 跳过该字段。`sso` 时填**门户**表单的定位器（门户无租户输入框则留空） |
+| `login.fields.username` | string | `input[name="username"]` | 用户名输入框定位（`sso` 时为门户表单） |
+| `login.fields.password` | string | `input[type="password"]` | 密码输入框定位（`sso` 时为门户表单） |
 | `login.submit_button` | string | `button[type="submit"]` | 提交按钮定位（el-button 渲染为 `<button type="button">`，按 class/文案定位） |
 | `login.tenant` | string | 空 | 多租户企业名称，**支持 `${ENV_NAME}` 引用**（如 `${E2E_TENANT}`） |
 | `login.username` | string | — | **支持 `${ENV_NAME}` 引用**，实值在 `<e2e_root>/.env.e2e.local` |
 | `login.password` | string | — | 同上，禁止明文入 config |
 | `login.storage_state` | string | `tests/e2e/.auth/storage_state.json` | 登录态落盘文件（**相对 e2e_root**） |
 | `login.token_keys` | string[] | `[]` | 登录成功后 localStorage 应出现的 key（如 `["ACCESS_TOKEN","REFRESH_TOKEN"]`）；非空时 login spec 断言 storageState 含它们 |
+| `login.sso.portal_host` | string | 空 | 仅 `flow=sso`：门户域名。fixture `goto(login.url)` 后 `waitForURL` 到此域再操作 |
+| `login.sso.portal_ui_lib` | string | 空 | 仅 `flow=sso`：门户 UI 库（可能与被测前端不同）→ 决定 `error_toast` 与代理定位器策略 |
+| `login.sso.pre_submit` | string[] | `[]` | 仅 `flow=sso`：点登录前的必做步骤，每项一个定位器。元素含 checkbox → 确保勾选（如 `['.el-checkbox']` 勾《用户协议》，不做则按钮 `:disabled`）；否则 click |
+| `login.sso.callback_path` | string | 空 | 仅 `flow=sso`：登录成功回调到被测前端的页面路径（SSOLogin 的 redirectUri，如 `/selectCard` 选公司页）；空 = 直接进系统 |
+| `login.sso.callback_action` | string | 空 | 仅 `flow=sso`：回调页要点击的元素（如 `.company` 第一张公司卡片）；空 = 无 |
+| `login.sso.error_toast` | string | 空 | 仅 `flow=sso`：门户登录失败的错误提示节点（element-ui/plus：`.el-message--error, .el-notification`）；空 = 只等 URL |
 | `login.extra` | object | `{}` | 项目额外登录步骤（滑块/验证码/预点击等），由 auth fixture 处理 |
 | `db_verify.enabled` | bool | `false` | `true` 时联动用例（形态 C）可出 DB 断言分支 |
 | `db_verify.cred_source` | string | 空 | 连接信息来源说明或 `${ENV}` 引用（如 `.env.e2e.local` 的 `E2E_DB_DSN`）。真实凭据不落任何仓库文件 |

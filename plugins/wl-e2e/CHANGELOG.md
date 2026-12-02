@@ -2,6 +2,30 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
+## [0.2.4] — 2026-12-02
+
+来源：在 weiyuntong monorepo（Vue 2 service-web + Vue 3 统一登录门户）清除全部 E2E 产物后从零重跑 `/wl-e2e:init`，发现 init 对 SSO 登录链路只有一句话探测、fixture 模板硬编码「离开 /login 即成功」，SSO 项目 init 出来的骨架必错，只能靠会话内手改。本版把「登录链路」做成 init 探测 → 用户确认 → config 结构化字段 → 按 flow 选模板的完整闭环。
+
+### 新增
+
+- **`login.flow: local | sso`**（config-schema / config-defaults）：init Step 1 B9 先判链路类型——grep `VUE_APP_SSO` / `SSOLogin` / 守卫 `location.href` 跳外域只是「机制存在」，flow 跟**目标环境** env 里 `VUE_APP_SSO` 的实际值走（同一仓库常 dev=0 / sit=1），Step 2 必问目标环境。
+- **`login.sso.{portal_host, portal_ui_lib, pre_submit[], callback_path, callback_action, error_toast}`**：SSO 链路五个节点的结构化字段——门户域、门户 UI 库、点登录前必做步骤（勾协议等）、回调页路径、回调页操作、门户错误提示节点。
+- **B9「登录链路探测」**：local 走原探测；sso 按节点表探（入口 → 跳转 → 门户表单字段 / 按钮禁用条件 / 租户来源 → 门户 UI 库 → **门户自己的**验证码开关 → 回调页 → 路由 → token），产出链路表；探活用 env 里的 scheme（https 不通先试 http）。Step 2 第二批新增第 7 题「登录链路确认」，flow=sso **必问**，链路表原文贴进 question。
+- **`references/auth-fixture-sso-template.ts`**：SSO 流的完整 fixture 模板——等门户域 → 清门户 localStorage → 填表 → `ensurePreSubmit`（含 checkbox 的元素确保勾选）→ 点登录 → 成功 = URL 回到被测 origin → `handleCallbackPage`（回调页操作、等离开 `callback_path`）→ 之后才落盘 storageState。
+- 两个 fixture 模板统一导出 **`isLoginComplete(url)`**，login-spec-template 改为 `toHaveURL(isLoginComplete)`，一份 spec 模板兼容两种 flow，init 不再改写判定表达式。
+
+### 修复
+
+- **SSO 项目 init 出来的 fixture 必错**：旧模板成功判定「URL 离开 /login」，SSO 链路全程不经过 /login，goto 入口一返回（URL 是 `/`）就误判成功、表单还没填。现按 flow 选模板，init.md 明确禁止拿 local 模板改造成 sso。
+- **`backend.repo_path` 在 monorepo 里写错基准**：schema 定义相对 `frontend.root`，但 init B8 没提醒换算，frontend.root 是子目录（如 `wlclouds-service-web`）、后端是同级目录时会直接抄项目根相对路径（`wlclouds-service-platform`），Linkage Miner 找不到后端静默退化成 REQ-only。B8 现要求用 `path.relative` 换算（结果 `../wlclouds-service-platform`），Step 2 第 3 题选项用换算后的值。
+- Step 5 汇总新增「登录链路」一行（flow + 链路 + 模板 + 待补全项对应 config 字段）；「换目标环境时 flow / sso / fields / url 要一起改且 fixture 要换模板」写进收尾提醒。
+- known-traps 登录节补四条：SSO 判成功、门户必做步骤、门户验证码 / UI 库 / 租户来源独立、http 探活。
+
+### 已验证
+
+- 两个 fixture 模板 + login-spec 模板按 weiyuntong 实际 config 值替换占位符后，在 e2e/ 下 `tsc --noEmit` 与 `playwright test --list` 均通过（local 用本地 dev 定位器，sso 用 SIT 门户定位器）。
+- SSO fixture 的链路（等门户域 / 勾协议 / 回到 origin / 选公司）为源码探测结论，真实登录冒烟待用户填凭据后验证；门户 SIT 验证码若开启需补滑块实现。
+
 ## [0.2.3] — 2026-12-02
 
 0.2.2 发布后的自查补丁（三处）。
