@@ -32,6 +32,8 @@ project:
                         # init 会在其中生成独立 package.json（见 references/playwright-config-template.ts）
   pkg_manager: pnpm     # pnpm | npm | yarn | bun。执行前缀 <PKG>：npm → `npm exec --`（必须带 --）、
                         # pnpm → `pnpm exec`、yarn → `yarn`、bun → `bunx`
+                        # 独立子目录布局（e2e_root ≠ "."）固定 npm：init 生成的是 npm 工程
+                        # （pree2e 钩子 / npm install），前端用 pnpm / yarn 不影响 e2e 子目录
   ui_lib: element-plus  # 主 UI 组件库；表格库另见 known-traps 分节（vxe-table 等）
 
 # ---- 前端 ----

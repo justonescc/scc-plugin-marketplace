@@ -72,7 +72,7 @@ description: Use when the user asks to run existing Playwright E2E tests, create
 
 ## Pre-flight（每次必做）
 
-1. **执行目录与依赖（先于一切命令）**：读 `project.e2e_root`，确认 `<e2e_root>/package.json` 含 `@playwright/test`、`<e2e_root>/playwright.config.ts` 存在、`node -v` ≥ 18。任一缺失 → 先补（缺依赖 → `cd <e2e_root> && npm install`；缺 config → 跑 `/wl-e2e:init`；Node <18 → `nvm use 20`）。此后所有 playwright 命令一律 `cd <e2e_root> && <PKG> playwright ...`，**不要在项目根直接跑**。
+1. **执行目录与依赖（先于一切命令）**：读 `project.e2e_root`，确认 `<e2e_root>/package.json` 含 `@playwright/test`、`@types/node`、`typescript`（后两者是 tsc 校验必需，缺了必报 `Cannot find name 'process'`），`<e2e_root>/playwright.config.ts` 存在、`node -v` ≥ 18。任一缺失 → 先补（缺依赖 → `cd <e2e_root> && npm install`；缺 `@types/node` / `typescript` → `cd <e2e_root> && npm i -D @types/node@20 typescript`；缺 config → 跑 `/wl-e2e:init`；Node <18 → `cd <e2e_root> && nvm use`（有 `.nvmrc`）或 `export PATH="$HOME/.nvm/versions/node/vX/bin:$PATH"`——**不要在 <18 下硬跑**，只报 `firstError ??=` 语法错误，且 `pree2e` 守卫不覆盖 `npm exec`）。此后所有 playwright 命令一律 `cd <e2e_root> && <PKG> playwright ...`，**不要在项目根直接跑**。
 
 2. **浏览器复用检查（防重复下载，先于一切测试命令）**：禁止直接跑 `playwright install`。先按下面顺序判断——pinned revision 已在本地就直接用；缺失但本地有其他 chromium 就通过 `E2E_CHROMIUM_EXECUTABLE` 复用；本地一个都没有才允许下载（首次）：
 
@@ -101,7 +101,7 @@ description: Use when the user asks to run existing Playwright E2E tests, create
 5. 定位模块：读 `<views_root>/<域>/` 的 index.vue 与共享组件，记下路由 URL（hash 模式，`#/xxx`；history 模式按项目 config 的 traps_extra）和菜单路径。
 6. **联动资产新鲜度**（仅生成新模式）：`<e2e_root>/<test_dir>/<模块>/linkage.map.md` 若已存在，检查其头部「模块信息」里的后端 Service 文件与 PRD 版本是否仍是当前版本（后端大改/PRD 换版 → 重跑 Phase 0 增量更新；未变 → 直接复用，跳过 Phase 0）。
 7. **环境健康**（跑测试模式）：测试环境慢窗口（API 单请求超过 `health_check.slow_threshold_ms` / 页面卡加载）会让全量连环超时——先 curl 探 `health_check.url` 延迟，异常时告知用户择时重跑或加 `--retries=2`，不要盲目归因为用例缺陷。
-8. **playwright-test MCP 可用性**（生成新模式与 Heal 模式必做；「跑现有不修」可跳过）：planner / generator / healer 的 `tools:` 全部依赖 `mcp__playwright-test__*`（Playwright 自带 test-runner MCP，用户级注册，插件不内置）。先看当前会话工具列表里有没有 `mcp__playwright-test__browser_navigate`；没有 → `claude mcp list 2>/dev/null | grep -E '^playwright-test:'`：有输出（已注册）→ 当前会话未加载，**提示用户重启 Claude Code 后再跑**；无输出 → 提示 `claude mcp add -s user playwright-test -- npx playwright run-test-mcp-server` 后重启。两种情况都**停止，不要降级成纯看代码生成**——没有真浏览器验证，反绿化五禁令形同虚设。
+8. **playwright-test MCP 可用性**（生成新模式与 Heal 模式必做；「跑现有不修」可跳过）：planner / generator / healer 的 `tools:` 全部依赖 `mcp__playwright-test__*`（Playwright 自带 test-runner MCP，插件不内置；**项目根布局用 user 级注册，独立子目录布局必须是 init 生成的项目级 `.mcp.json`**——user 级 `npx playwright run-test-mcp-server` 的 cwd 是项目根，`test_list` / `test_run` 会扫到整仓其它 `*.spec.ts` 并因全局 / 本地两份 `@playwright/test` 报 `did not expect test.use()`，实测 0 tests，`--config` 也救不了）。先看当前会话工具列表里有没有 `mcp__playwright-test__browser_navigate`；没有 → `claude mcp list 2>/dev/null | grep -E '^playwright-test:'`（`claude` 不在 PATH 时看项目根 `.mcp.json` 与 `~/.claude.json` 的 `mcpServers.playwright-test`）：已注册 → 当前会话未加载，**提示用户重启 Claude Code 后再跑**；未注册 → 项目根布局提示 `claude mcp add -s user playwright-test -- npx playwright run-test-mcp-server`，子目录布局提示重跑 `/wl-e2e:init` 生成 `.mcp.json`；之后重启。两种情况都**停止，不要降级成纯看代码生成**——没有真浏览器验证，反绿化五禁令形同虚设。可用性以在 e2e_root 下 `test_list` 能列出测试为准，不看 `claude mcp list` 的 Connected。
 
 ## Phase 0 — Linkage Miner（playwright-linkage-miner 代理，仅生成新模式且资产缺失/过期时）
 
@@ -159,7 +159,7 @@ reporter 里的 `[项目名]` 是模块目录名（老布局根级 spec 为 `[ro
 按 suite 串行派发；要求**每完成一个用例立即 generator_write_test 落盘**；项目内已有 spec 助手（如 `itemSelect`/`cellByTitle`/`clickWhenSettled`/`openOwnOptions` 类函数）优先直接复制改造，没有则按 generator 代理内的模板新建；spec 不含登录步骤（storageState 已配）。**联动 suite（形态 C：API 铺因 → UI 触发 → 双验证复查 API OR DB，任一通过即过）**生成规则见 `playwright-test-generator.md` 的 Cross-module Linkage Cases 节；`assertEither` OR 模板、`readTenantId` 解包、DB before 快照 `.catch` 退化等参考实现见插件 `references/linkage-assert-either.md`（项目内若已有跑绿的联动 spec 与 `_db.ts`/`_helpers.ts`，优先参照项目内的）。DB 分支独立可用性用 `E2E_SIMULATE_API_FAIL=1` 实证。
 
 **代码三轮检查**：
-1. `cd <e2e_root> && npx tsc --noEmit --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom <test_dir>/<模块>/*.spec.ts`（在 e2e_root 下才能解析到 `@playwright/test` 类型）
+1. `cd <e2e_root> && npx tsc --noEmit --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom <test_dir>/<模块>/*.spec.ts`（在 e2e_root 下才能解析到 `@playwright/test` 类型；devDependencies 需含 `@types/node` + `typescript`——init 已生成，老工程 `npm i -D @types/node@20 typescript@^5`，否则 `Cannot find name 'process'` 满屏）
 2. 对照计划逐条核对步骤与 API（特别：`update` 要排除 `update-status`；waitForResponse 必须在动作**前**注册）
 3. UI 库/表格库陷阱复查 → 逐条对照本 skill 目录 `known-traps.md` + 配置里的 `traps_extra`
 
@@ -192,6 +192,9 @@ reporter 里的 `[项目名]` 是模块目录名（老布局根级 spec 为 `[ro
 | **在项目根直接跑 playwright（依赖在 e2e_root 子目录）** | 回退到全局 playwright 或触发 npx 下载，报 `two different versions of @playwright/test` / 找不到 config；一律 `cd <e2e_root> && <PKG> playwright ...` |
 | **`npm exec playwright test --list` 不带 `--`** | `--list` / `--reporter` 被 npm 自己吞掉，变成无参真跑（开浏览器跑全部用例）；npm 的前缀必须是 `npm exec --` |
 | **`npm run x --silent && y` 做 Node 版本守卫** | npm 6 的 `--silent` 连子脚本的错误信息一起吞掉，只看到 ELIFECYCLE；用 npm 原生 `pree2e` 钩子，失败即中止主脚本 |
+| **在 Node <18 下直接跑 `npm exec -- playwright` / `npx`** | 只报 `firstError ??=` 语法错误；`pree2e` 守卫不覆盖 `npm exec`，先 `cd <e2e_root> && nvm use`（有 `.nvmrc`）再跑 |
+| **独立子目录布局下把 user 级 MCP 注册当作可用** | `test_list` / `test_run` 0 tests + 一屏 vitest / `did not expect test.use()`；子目录布局用 init 生成的项目级 `.mcp.json` 跑 e2e 本地 cli，可用性以 e2e_root 下 `test_list` 为准 |
+| **e2e 工程没装 `@types/node` / `typescript` 就跑 tsc 校验** | `Cannot find name 'process'` / `Cannot find module 'node:fs'` 满屏，`npx tsc` 还会去下载；`npm i -D @types/node@20 typescript@^5`（init 已生成） |
 | 四个 suite 并行派发生成代理 | 共用单浏览器会话，互相打架 |
 | 生成后直接交付不跑 tsc | `await` 层级错误这类低级 bug 混进去 |
 | 计划里写臆造的 placeholder | 首轮大面积失败 |

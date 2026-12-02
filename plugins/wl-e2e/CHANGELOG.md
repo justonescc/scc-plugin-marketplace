@@ -2,6 +2,30 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
+## [0.2.2] — 2026-12-02
+
+来源：对 `/wl-e2e:init` 做「全新电脑 / 部分就位」开箱即用评审（weiyuntong monorepo 实测）。核心路径（Node ≥18 + 全局 playwright + chromium 已缓存）0.2.1 已可一次跑通；本版补齐缺东西的兜底，并修两处实测硬伤。
+
+### 修复（实测硬伤）
+
+- **独立子目录布局下 user 级 MCP 不可用**：`npx playwright run-test-mcp-server` 的 cwd 是项目根，`test_list` / `test_run` 把整个仓库其它 `*.spec.ts` 扫进来报错，且全局 loader 与 e2e 本地 `@playwright/test` 是两份实例、报 `did not expect test.use() to be called here`，实测 0 tests，`--config` 也救不了。init 现在为子目录布局生成**项目级 `.mcp.json`**（`node <e2e_root>/node_modules/@playwright/test/cli.js run-test-mcp-server --config <e2e_root>/playwright.config.ts`，实测可列出测试）；Step 5「MCP 已就绪」改为以 e2e_root 下 `test_list` 实测为准，不看 `claude mcp list` 的 Connected；SKILL Pre-flight 第 8 条、known-traps、README 同步。
+- **e2e 工程缺 `@types/node` / `typescript`，流水线 tsc 校验必报 11 个错**（fixture 用到 `process` / `__dirname` / `node:fs`）：init 生成的 package.json devDependencies 补 `@types/node` + `typescript`，并生成 `tsconfig.json`（与流水线 tsc 参数一致、非 strict）；SKILL Pre-flight 第 1 条与「代码三轮检查」注明。
+- **Node <18 下 init 的 `--list` 验证必炸**（`pree2e` 守卫不覆盖 `npm exec`）：Step 3 所有命令先切到探到的 Node ≥18；探不到任何 ≥18 直接停止并给 `nvm install 20` / `brew install node@20`，装完重跑 init；子目录布局生成 `e2e/.nvmrc`。
+
+### 新增（全新电脑兜底）
+
+- Step 1 分 A（本机环境）/ B（项目结构）两组：Node 三态；`@playwright/test` 版本三级兜底（全局 playwright → dry-run 核对本地 chromium revision，已知 1223 ↔ 1.60.0 → `npm view` latest）；浏览器缓存含 Windows 路径、四分支与国内下载镜像 `PLAYWRIGHT_DOWNLOAD_HOST`；MCP 注册探测在 `claude` 不在 PATH 时回退读 `~/.claude.json` / `.mcp.json`。
+- Step 1 新增：多前端列候选让用户选 `frontend.root`；已有产物达标检查（devDependencies / config 是否含 `E2E_CHROMIUM_EXECUTABLE` 与 `moduleProjects` / tsconfig）；SSO 探测；被测环境 `curl` 探活与 `login.url` 推断。
+- Step 2 拆两批、单次 ≤4 题（原 5 组超 `AskUserQuestion` 上限）；新增「目标环境与登录地址」确认；子目录布局 `pkg_manager` 固定 npm。
+- Step 3 `npm install` + `--list` 改为无条件执行（clone 下来的 e2e/ 不再被「已存在跳过」连带跳过）；已存在但不达标的产物在汇总里给补丁。
+- Step 4 冒烟前置三项（Node / 被测环境可达 / 浏览器）；Step 5 新增「新机器剩余手动步骤」清单。
+- 新模板 `references/env-local-template.env`、`references/login-spec-template.ts`（原先靠 agent 自由发挥，实测出现过注释截断）；login spec 成功判定改为 `not.toHaveURL(/\/login(\?|#|$)/)`，hash / history 都适用。
+- README 补「全新电脑接入 5 步」与 MCP 按布局二选一的说明。
+
+### 已验证无需处理
+
+- ffmpeg 缺失不影响带 video 的启动（空缓存目录实测）；`npx` 非交互自动安装（npm 10 实测，不卡确认提示）。
+
 ## [0.2.1] — 2026-12-02
 
 ### 新增

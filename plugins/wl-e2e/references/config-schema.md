@@ -39,7 +39,7 @@
 | `project.name` | string | 目录名 | 项目名，用于报告标题 |
 | `project.language` | string | `zh` | 计划/联动图产出语言（代码标识符保持原文） |
 | `project.e2e_root` | string | `"."` | E2E 子项目根（相对项目根）。独立子目录时 init 在其中生成 `package.json` / `node_modules` / `playwright.config.ts` / `.gitignore`，不改根 package.json。见上「路径基准」 |
-| `project.pkg_manager` | string | `pnpm` | `pnpm` / `npm` / `yarn` / `bun`；展开为执行前缀 `<PKG>`（见上表） |
+| `project.pkg_manager` | string | `pnpm` | `pnpm` / `npm` / `yarn` / `bun`；展开为执行前缀 `<PKG>`（见上表）。**独立子目录布局固定 `npm`**（init 生成的是 npm 工程，前端用 pnpm / yarn 不影响） |
 | `project.ui_lib` | string | — | 主 UI 组件库（element-plus / element-ui / ant-design-vue / naive-ui…）；agent 提示词按此适配定位器策略 |
 | `frontend.root` | string | `"."` | 前端仓库根，相对 config 所在项目根；前后端同仓时 `"."` |
 | `frontend.vue_dirs` | string[] | `src/views`, `src/components` | Vue SFC 扫描目录（相对 frontend.root） |

@@ -14,38 +14,51 @@
 | 类型 | 名称 | 用途 |
 |------|------|------|
 | skill | `wl-e2e:e2e-test-pipeline` | 主入口：跑现有测试（不修）/ 跑现有+Heal / 生成新测试 三模式 |
-| command | `/wl-e2e:init` | 项目初始化：探测 → 生成 config → 登录 fixture → 冒烟指引 |
+| command | `/wl-e2e:init` | 项目初始化：探测本机环境 + 项目结构 → 生成 config / fixture / .mcp.json → 安装验证 → 冒烟指引（全新电脑逐步兜底） |
 | agent | `wl-e2e:playwright-linkage-miner` | Phase 0：PRD + 后端代码挖跨模块联动，产 linkage.map.md |
 | agent | `wl-e2e:playwright-test-planner` | Phase 1：测试计划 + Coverage Matrix |
 | agent | `wl-e2e:playwright-test-generator` | Phase 2：生成 spec（含跨模块联动形态 C） |
 | agent | `wl-e2e:playwright-test-healer` | Phase 3：修复失败用例（不弱化断言） |
 
-### 安装（团队成员）
+### 安装
+
+**A. 全新电脑（啥都没有）——按顺序 5 步：**
 
 ```bash
-# 在 Claude Code 里（对仓库有读权限的账号）：
+# 1. Node ≥18（Claude Code 与 Playwright 都要求；前端锁 Node 14 的项目也只在 e2e 子目录用 20）
+nvm install 20 && nvm use 20 && node -v          # 无 nvm：brew install node@20
+
+# 2. 插件（对仓库有读权限的账号；GitHub 访问需代理时先开）。在 Claude Code 里：
 /plugin marketplace add justonescc/scc-plugin-marketplace
 /plugin install wl-e2e@scc-plugin-marketplace
+
+# 3.（可选）全局 playwright，与项目锁同版本、不装浏览器；让 user 级 MCP 的 `npx playwright` 不去拉 latest
+npm i -g playwright@1.60.0 && playwright --version
+
+# 4. 在业务项目里初始化（探测本机环境 + 项目结构，缺什么生成什么，已有文件不覆盖）
+/wl-e2e:init
+#    独立子目录布局（monorepo / 前端锁 Node 14）会生成项目级 .mcp.json 并 npm install；
+#    需要下载浏览器时国内先 export PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright
+
+# 5. 重启 Claude Code（子目录布局需批准项目 MCP；user 级 MCP 也是重启后加载）
 ```
 
-四个 agent 依赖名为 `playwright-test` 的 MCP（Playwright Test 自带的 `run-test-mcp-server`，**不是** `@playwright/mcp`——官方 playwright 插件替代不了），装完插件在终端补一条（一次性，user 级，所有项目可用）：
+**B. MCP 注册（按布局二选一）**
+
+- **独立子目录布局**（`e2e_root: e2e/`，init 对 monorepo 的推荐）：**不要**依赖 user 级注册。init 会在项目根生成 `.mcp.json`，用 e2e 本地 playwright 启动（`node e2e/node_modules/@playwright/test/cli.js run-test-mcp-server --config e2e/playwright.config.ts`）。user 级 `npx playwright run-test-mcp-server` 的 cwd 是项目根，`test_list` / `test_run` 会扫到整仓其它 spec 并报 `did not expect test.use()`（实测 0 tests），`--config` 也救不了。
+- **项目根布局**（`e2e_root: "."`）：user 级一次性注册即可：
 
 ```bash
 claude mcp add playwright-test -s user -- npx playwright run-test-mcp-server
 ```
 
-装好后在业务项目里先跑一次初始化：
+MCP 名字必须叫 `playwright-test`（四个 agent 的 `tools:` 按 `mcp__playwright-test__*` 引用），是 Playwright Test 自带的 `run-test-mcp-server`，**不是** `@playwright/mcp`（官方 playwright 插件替代不了，没有 `generator_*` / `planner_*` 工具）。
 
-```
-/wl-e2e:init
-```
-
-它会探测项目结构并生成 `.claude/playwright-test.config.yaml`（路径/登录/环境探查等全部外置，
-**每个项目独立可定制**）、`.env.e2e.local` 骨架（凭据，gitignore）、登录 fixture。
+`/wl-e2e:init` 生成 `.claude/playwright-test.config.yaml`（路径 / 登录 / 环境探查等全部外置，**每个项目独立可定制**）、`.env.e2e.local` 骨架（凭据，gitignore）、登录 fixture 与 login spec、`playwright.config.ts`、`tsconfig.json`，并在 e2e_root 下 `npm install` + `playwright test --list` 验证可编译；汇总会列出这台机器还剩哪些手动步骤。
 
 ### 前置依赖（项目侧）
 
-- Node + Playwright（`@playwright/test` 已安装、chromium 已 `install`）
+- 被测环境可达（本地 dev server / 后端已起，或 `.env.e2e.local` 指向 SIT）；浏览器：init 探测本机缓存，缺失才下载（国内给镜像）
 - 多租户/有权限体系的项目：一个**测试专用低权限账号**（联动用例的 DB 分支正是为无查询权限场景设计的）
 - `db_verify.enabled: true` 时：能连测试库（直查只读断言，凭据走 `.env.e2e.local`，推荐只读账号）
 - 需要看浏览器操作过程：`headless: false`（有头）是流水线默认约定

@@ -86,6 +86,11 @@
 | **reporter 里 `[项目名]` 不是 `[chromium]`** | 模块即 project 后项目名 = 模块目录名；老布局根级 spec 归 `[root]`。收集现场用 `find <e2e_root>/<test_dir> -path '*/test-results/*' -name error-context.md` |
 | **每次运行开始清空所有 project 的 `test-results/`**（含本次没跑的模块） | Playwright 固有行为，产物是瞬时调试材料；要留档就跑完立刻复制或 `--output <dir>` |
 | **`devices['Desktop Chrome']` 在 project 层 spread 会覆盖顶层 `use.viewport`** | 只跑 chromium 时不要 spread `devices`，顶层 `use` 写 `browserName: 'chromium'` + `viewport` 即可 |
+| **user 级 `npx playwright run-test-mcp-server` 在独立子目录布局下 `test_list` / `test_run` 为 0 tests**（cwd 是项目根：扫到整仓 vitest spec，且全局 loader 与 e2e 本地 `@playwright/test` 两份实例报 `did not expect test.use()`；`--config` 也救不了） | 项目级 `.mcp.json` 用 e2e 本地 cli：`node e2e/node_modules/@playwright/test/cli.js run-test-mcp-server --config e2e/playwright.config.ts`（init 生成）；可用性以 e2e_root 下 `test_list` 列出测试为准，不看 `claude mcp list` 的 Connected |
+| **tsc 校验报 `Cannot find name 'process'` / `Cannot find module 'node:fs'`**（fixture 用到 `process` / `__dirname` / `node:fs`） | e2e 工程 devDependencies 补 `@types/node` + `typescript`（init 已生成；`npx tsc` 缺 typescript 会去下载） |
+| **`npm exec -- playwright test --list` 在 Node 14 下只报语法错误** | `pree2e` 守卫只挂 `npm run`，不覆盖 `npm exec` / `npx`；先切 Node ≥18（`cd e2e && nvm use`，e2e 有 `.nvmrc`） |
+| **全新机器没有全局 playwright** | `@playwright/test` 取 `npm view` latest 并下载浏览器（国内 `PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright`）；user 级 MCP 的 `npx playwright` 会自动拉 latest（npm ≥7 非交互不卡提示），与项目版本可能不一致 → `npm i -g playwright@<项目同版本>`（不装浏览器），或子目录布局直接用项目级 `.mcp.json` |
+| **`.env.e2e.local` 的值加引号 / 行内注释** | 读取器按 `=` 之后整行取值：`E2E_HEADLESS=1 # x` ≠ `1`；值不加引号、不写行内注释 |
 
 ## 常用命令
 
