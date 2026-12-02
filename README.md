@@ -28,6 +28,12 @@
 /plugin install wl-e2e@scc-plugin-marketplace
 ```
 
+四个 agent 依赖名为 `playwright-test` 的 MCP（Playwright Test 自带的 `run-test-mcp-server`，**不是** `@playwright/mcp`——官方 playwright 插件替代不了），装完插件在终端补一条（一次性，user 级，所有项目可用）：
+
+```bash
+claude mcp add playwright-test -s user -- npx playwright run-test-mcp-server
+```
+
 装好后在业务项目里先跑一次初始化：
 
 ```
