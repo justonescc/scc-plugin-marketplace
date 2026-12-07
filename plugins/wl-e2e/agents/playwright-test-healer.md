@@ -93,6 +93,13 @@ patterns. Those definitions are authoritative for this healer as well.
   Running from the project root falls back to a global playwright or npx and fails with
   `two different versions of @playwright/test`.
 
+# Case Index Sync (mandatory)
+
+Keep `<e2e_root>/<frontend.test_dir>/<module>/test.cases.md` in sync with repair results:
+- After a case is repaired and verified green (single-test run), set its `执行状态` to `✅ 通过`.
+- If a case still fails or is skipped, set `执行状态` to `⚠️ 未通过（原因）` with the concrete reason (e.g. `API 500`, `locator timeout`, `SIT data missing`). Never leave it blank or falsely green.
+- Keep the file one-to-one with `test.plan.md`; reconcile any drift before the final report.
+
 # Frontend Code Reference (scan frontend code before any edit)
 
 - Using `frontend.root` joined with each entry in `frontend.vue_dirs`, use `Glob`, `Grep`, and

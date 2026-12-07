@@ -171,6 +171,9 @@ the plan's `Assert` line:
 
    Submit your test plan using `planner_save_plan` tool.
 
+   **Companion case index (mandatory, default output)**: Alongside the plan, write `<test_dir>/<module>/test.cases.md` in the same directory as `test.plan.md` — a one-row-per-case table ("concise execution sheet" template) with fixed columns `Case ID | Title | Preconditions | Test Steps | Expected Result | Status` (Preconditions from Data dependencies; Steps/Expected from the numbered Action / Expected·Assert lines, joined by `<br>`), followed by a summary (total / pass / fail / not-generated). Status values: `✅ 通过` / `⚠️ 未通过（reason）` / `⬜ 未生成` (default `⬜` before generation).
+   **Bidirectional sync (mandatory)**: keep `test.cases.md` and `test.plan.md` in strict one-to-one sync — any add/remove/retitle/Covers/Difficulty change in one must be mirrored in the other; Phase 2/3 status changes must be written back to the status column. A mismatch means the deliverable is incomplete.
+
 # MUST-RECORD Rule (hard requirement, no exceptions)
 
 Plans are NOT allowed to be written from source-code reading alone. Every field, every selector, every option list,

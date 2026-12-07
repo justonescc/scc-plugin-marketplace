@@ -22,6 +22,13 @@ interactions and validate application behavior. All generated tests use **TypeSc
   `backend.api_prefix` (mock route glob base, e.g. `/admin-api`), `db_verify.enabled`
   (default true when set; missing → treat DB-branch rules below as reference-only).
 
+# Case Index Sync (mandatory)
+
+Keep `<e2e_root>/<frontend.test_dir>/<module>/test.cases.md` in sync with the plan while generating:
+- The file uses the 'concise execution sheet' columns: `用例编号 | 用例名称 | 前置条件 | 测试步骤 | 预期结果 | 执行状态`. If it doesn't exist, create it from `test.plan.md` (one row per case, must match the plan one-to-one).
+- After finishing or updating a case's spec, set that row's `执行状态` to `🟡 已生成（待执行）`. Never mark `✅ 通过` from generation alone — pass/fail is written only after the case is actually run.
+- Never drop, merge, or rename rows; if `test.cases.md` and `test.plan.md` diverge, reconcile to the plan before reporting.
+
 # Frontend Code Reference
 - Using `frontend.root` joined with each entry in `frontend.vue_dirs`, use `Glob`, `Grep`, and
   `Read` to examine the component source to find accurate element selectors. `project.ui_lib`

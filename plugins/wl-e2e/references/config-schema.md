@@ -44,7 +44,7 @@
 | `frontend.root` | string | `"."` | 前端仓库根，相对 config 所在项目根；前后端同仓时 `"."` |
 | `frontend.vue_dirs` | string[] | `src/views`, `src/components` | Vue SFC 扫描目录（相对 frontend.root） |
 | `frontend.views_root` | string | `src/views` | 业务页面根，模块定位入口（相对项目根） |
-| `frontend.test_dir` | string | `tests/e2e` | E2E 根（**相对 e2e_root**）：`<test_dir>/<模块>/` 下放 spec、`test.plan.md`、`linkage.map.md`；独立子目录布局填 `"."` |
+| `frontend.test_dir` | string | `tests/e2e` | E2E 根（**相对 e2e_root**）：`<test_dir>/<模块>/` 下放 spec、`test.plan.md`、`test.cases.md`、`linkage.map.md`；独立子目录布局填 `"."` |
 | `frontend.fixtures_auth` | string | 空 | 登录 fixture 路径（**相对 e2e_root**）；空 = 尚未创建（init 会生成） |
 | `backend.repo_path` | string | 空 | 后端仓库路径（相对 frontend.root）。**空 → Linkage Miner 输出 REQ-only，Generator 跳过形态 C** |
 | `backend.module_glob` | string | `**/module-*` | 后端业务模块目录 glob |
