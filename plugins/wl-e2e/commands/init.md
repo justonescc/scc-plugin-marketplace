@@ -1,10 +1,10 @@
 ---
-description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本机环境 → 决定 e2e_root（项目根或独立子目录）→ 生成 .claude/playwright-test.config.yaml + package.json/playwright.config.ts/.gitignore/.nvmrc/tsconfig.json/.mcp.json（均落在 e2e_root）+ .env.e2e.local 骨架 + 登录 fixture → 安装依赖并验证 → 冒烟指引）。已有文件一律不覆盖；全新电脑（无 Node ≥18 / 无 playwright / 无浏览器 / 无 MCP）每一步都有兜底。
+description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本机环境 → 决定 e2e_root（项目根或独立子目录）→ 在 e2e_root 生成 .claude/playwright-test.config.yaml + package.json/playwright.config.ts/.gitignore/.nvmrc/tsconfig.json/.mcp.json + .env.e2e.local 骨架 + 登录 fixture → 安装依赖并验证 → 冒烟指引）。已有文件一律不覆盖；全新电脑（无 Node ≥18 / 无 playwright / 无浏览器 / 无 MCP）每一步都有兜底。
 ---
 
 按以下步骤为当前项目做 wl-e2e 初始化。**核心原则：绝不覆盖任何已存在的文件；探测优先、拿不准就问；缺什么就给什么，不让用户自己猜。**
 
-路径基准规则（全文通用，详见 `references/config-schema.md`）：`project.e2e_root` 是 E2E 子项目根；`frontend.test_dir` / `frontend.fixtures_auth` / `login.storage_state` / `.env.e2e.local` **相对 e2e_root**；所有 playwright 命令以 e2e_root 为 cwd；`.mcp.json`（MCP 注册）同样落在 e2e_root、args 路径相对 e2e_root，**Claude Code 从 e2e_root 启动**（MCP 子进程的 cwd 就是会话启动目录）；在项目根读写这些路径时拼 `<e2e_root>/` 前缀。下文用 `<R>` 代指 e2e_root（为 `.` 时省略前缀）。
+路径基准规则（全文通用，详见 `references/config-schema.md`）：`project.e2e_root` 是 E2E 子项目根；`frontend.test_dir` / `frontend.fixtures_auth` / `login.storage_state` / `.env.e2e.local` **相对 e2e_root**；所有 playwright 命令以 e2e_root 为 cwd；`.mcp.json`（MCP 注册）与 `.claude/playwright-test.config.yaml`（项目配置）**都落在 e2e_root**，args 路径相对 e2e_root，**Claude Code 从 e2e_root 启动**（MCP 子进程的 cwd 就是会话启动目录）；config 内所有相对路径以 **config 所在目录**为基准——子目录布局下 `e2e_root` 填 `.`，`frontend.root` / `views_root` 相对 `<R>` 写成 `../<前端>`；在项目根读写这些路径时拼 `<e2e_root>/` 前缀。下文用 `<R>` 代指 e2e_root（为 `.` 时省略前缀）。
 
 ## Step 1 — 探测（只读，不改任何东西）
 
@@ -55,7 +55,7 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
 
    - **探活**：用 env 里的 scheme `curl -sI -m 5` 入口与门户，各记可达性；**https 不通先试 http**（SIT 内网地址常是 http），再不通才记「冒烟前需先起环境 / 确认地址」
    - **链路表必须进 Step 2 确认**：9c 节点多、门户源码可能不在同仓，探测容易漏项；让用户看一眼链路再生成，比生成后冒烟失败再修便宜
-10. **已有配置**：项目根 `.claude/playwright-test.config.yaml`、候选 e2e_root 下 `.env.e2e.local` 与 `.mcp.json` 是否已存在
+10. **已有配置**：候选 e2e_root 下 `.claude/playwright-test.config.yaml`、`.env.e2e.local` 与 `.mcp.json` 是否已存在；项目根 `.claude/playwright-test.config.yaml` 若有旧版（0.2.5 及以前，`e2e_root` 带子目录名）→ 记「可迁移」，Step 3 处理
 11. **DB 直查可行性**：后端 dev 配置文件（`application-dev.yaml` 类）里有无 jdbc 数据源；测试机能否连（不确定就标「待验证」，`db_verify.enabled` 先 false）
 12. **被测环境与登录 URL**：`login.url` 候选从 `vue.config.js` / `vite.config.*` 的 `devServer.port` 推（推不出 → Step 2 问）；`curl -sI -m 3 <url>` 探活，通 → 记「可达」，不通 → 记「冒烟前需先起环境」
 13. **★ e2e_root 信号（决定布局）**，逐条记录：
@@ -84,7 +84,8 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
 
 **已存在文件的处理**：跳过并在汇总里说明「已存在，未改动」；Step 1 B7 标记「不达标」的在汇总里给出具体补丁（缺 `@playwright/test` / `@types/node` / `typescript` → `cd <R> && npm i -D @playwright/test@<PW_VER> @types/node@<Node 主版本> typescript`；旧 config 缺 `E2E_CHROMIUM_EXECUTABLE` / `moduleProjects` → 建议备份后按模板重生成，不要静默沿用）。
 
-1. **`.claude/playwright-test.config.yaml`**（核心产物，始终在项目根）：以插件 `references/config-defaults.yaml` 为模板，填入 Step 1/2 确认的值：`project.e2e_root`、`pkg_manager`（子目录布局固定 npm）、`ui_lib`；`frontend.*`（root / test_dir / fixtures_auth，后两者相对 e2e_root）；`login.flow` + `login.*`（含 `fields.tenant`、`token_keys`；flow=sso 时再填 `login.sso.*` 五项——`portal_host` / `portal_ui_lib` / `pre_submit` / `callback_path` / `callback_action` / `error_toast`，探不到的留空并在汇总列为待补）；`backend.*`（`repo_path` 用 B8 换算后的相对 frontend.root 路径）；`db_verify.*`；`health_check.url`；**`traps_extra` 写入本次探测到的项目专属陷阱**（UI 库定位器特点、路由模式、多租户、微前端、SSO 链路、门户验证码、scheme、Node 版本要求、执行位置、MCP 布局等）。敏感值（`login.username`/`login.password`/`login.tenant`/`db_verify.cred_source`）一律写 `${ENV_NAME}` 引用，不写明文；SSO 跳转参数里的 clientSecret 不进任何文件
+1. **`<R>/.claude/playwright-test.config.yaml`**（核心产物，在 e2e_root 下，两种布局都是；`<R>` 为 `.` 时即项目根 `.claude/`。已有且达标则跳过）：以插件 `references/config-defaults.yaml` 为模板，填入 Step 1/2 确认的值：`project.e2e_root` 填 `.`（config 就在 e2e_root 里）、`pkg_manager`（子目录布局固定 npm）、`ui_lib`；`frontend.root` / `views_root` **相对 `<R>`**（根布局同仓为 `.`；子目录布局下被测前端是兄弟目录，用 `node -e "console.log(require('path').relative('<R>', '<frontend.root>'))"` 换算成 `../<前端>`）、`test_dir` / `fixtures_auth`（相对 e2e_root）；`login.flow` + `login.*`（含 `fields.tenant`、`token_keys`；flow=sso 时再填 `login.sso.*` 五项——`portal_host` / `portal_ui_lib` / `pre_submit` / `callback_path` / `callback_action` / `error_toast`，探不到的留空并在汇总列为待补）；`backend.*`（`repo_path` 用 B8 换算后的相对 frontend.root 路径）；`db_verify.*`；`health_check.url`；**`traps_extra` 写入本次探测到的项目专属陷阱**（UI 库定位器特点、路由模式、多租户、微前端、SSO 链路、门户验证码、scheme、Node 版本要求、执行位置、MCP 布局等）。敏感值（`login.username`/`login.password`/`login.tenant`/`db_verify.cred_source`）一律写 `${ENV_NAME}` 引用，不写明文；SSO 跳转参数里的 clientSecret 不进任何文件
+   - **旧版迁移（B10 记了「可迁移」时）**：把项目根 `.claude/playwright-test.config.yaml` 移到 `<R>/.claude/`，`e2e_root` 改 `.`，`frontend.root` / `views_root` 按上面的 `path.relative` 改成 `../<前端>`（`backend.repo_path` 相对 frontend.root、`test_dir` / `fixtures_auth` / `storage_state` 相对 e2e_root，均不变），项目根那份删除——根目录从此不留任何 E2E 文件
 
 2. **★ 独立子目录布局（e2e_root ≠ "."）——根目录 package.json / .gitignore 一律不动**，在 `<R>/` 下生成：
    - **`<R>/package.json`**：`name: "<project>-e2e"`、`private: true`、`engines.node: ">=18"`、`devDependencies: { "@playwright/test": "<PW_VER>", "@types/node": "<Node 主版本>.x", "typescript": "^5" }`（`@playwright/test` 按 Step 1 A2 精确锁；`@types/node` + `typescript` 是流水线 `tsc` 校验的必需项——fixture 用到 `process` / `__dirname` / `node:fs`，缺了必报 `Cannot find name 'process'`，且 `npx tsc` 会去下载），scripts：
@@ -99,7 +100,7 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
      ```
      （`pree2e` 是 npm 原生钩子，Node <18 时在跑 playwright 前就给出明确中文提示并中止；不要用 `npm run x --silent && y` 链式写法，npm 6 的 `--silent` 会连错误信息一起吞掉）
    - **`<R>/.nvmrc`**：`20`——进 e2e 目录 `nvm use` 即切到 ≥18，不动根目录 `.nvmrc`
-   - **`<R>/.gitignore`**：`node_modules/`、`.env.e2e.local`、`.auth/`、`test-results/`、`playwright-report/`（让子目录完全自治，不改根 .gitignore）
+   - **`<R>/.gitignore`**：`node_modules/`、`.env.e2e.local`、`.auth/`、`test-results/`、`playwright-report/`、`.playwright-mcp/`（MCP 浏览器页面快照与 console log，server cwd 在 e2e_root）、`.playwright-artifacts-*/`（runner 被强杀时的残留）、`blob-report/`（让子目录完全自治，不改根 .gitignore）
    - **`<R>/tsconfig.json`**（无则生成）：
      ```json
      { "compilerOptions": { "target": "es2022", "module": "esnext", "moduleResolution": "bundler", "lib": ["es2022", "dom"],
@@ -135,7 +136,7 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
      ```
      浏览器按 Step 1 A3 判断，不在这里装。`--list` 验证的是「依赖装好、config 与 spec 可编译」，不跑浏览器
 
-3. **项目根布局（e2e_root = "."）**：`.env.e2e.local` 同模板在根；`.gitignore` 追加缺失项（`.env.e2e.local`、`<test_dir>/.auth/`、`test-results/`、`playwright-report/`）；根 package.json devDependencies **只补缺的**：`@playwright/test@<PW_VER>` 锁版本新增；`@types/node` / `typescript` **已存在则不动**（版本以项目为准，别把前端自己的 TS 升级了），缺失才加（`@types/node@<Node 主版本>`、`typescript@^5`）；`playwright.config.ts` 同一模板生成到根；`tsconfig.json` 无则按上面生成（已有则不动）；fixture / login spec 同模板，`<e2e_root.from_fixtures>` 按 test_dir 深度填；**MCP**：同样在 e2e_root（= 项目根）生成 `.mcp.json`，内容与上面完全一致（args 相对 e2e_root、无前缀），不走 user 级注册；同样无条件 `npm install` + `--list` 验证
+3. **项目根布局（e2e_root = "."）**：`.env.e2e.local` 同模板在根；`.gitignore` 追加缺失项（`.env.e2e.local`、`<test_dir>/.auth/`、`test-results/`、`playwright-report/`、`.playwright-mcp/`、`.playwright-artifacts-*/`、`blob-report/`）；根 package.json devDependencies **只补缺的**：`@playwright/test@<PW_VER>` 锁版本新增；`@types/node` / `typescript` **已存在则不动**（版本以项目为准，别把前端自己的 TS 升级了），缺失才加（`@types/node@<Node 主版本>`、`typescript@^5`）；`playwright.config.ts` 同一模板生成到根；`tsconfig.json` 无则按上面生成（已有则不动）；fixture / login spec 同模板，`<e2e_root.from_fixtures>` 按 test_dir 深度填；**MCP**：同样在 e2e_root（= 项目根）生成 `.mcp.json`，内容与上面完全一致（args 相对 e2e_root、无前缀），不走 user 级注册；同样无条件 `npm install` + `--list` 验证
 
 ## Step 4 — 冒烟指引（生成完给用户可复制的命令清单）
 
@@ -164,13 +165,13 @@ npm run e2e:report        # HTML 报告在 <R>/playwright-report/
 
 ## Step 5 — 汇总报告
 
-- **目录树**：列出本次生成的全部文件及其入库状态（入库 vs 已 ignore），标明根目录留下了什么（独立子目录布局下应只有 `.claude/playwright-test.config.yaml`；`.mcp.json` 在 `<R>/` 下，不在根）
+- **目录树**：列出本次生成的全部文件及其入库状态（入库 vs 已 ignore），标明根目录留下了什么（独立子目录布局下**不留任何 E2E 文件**：config 与 `.mcp.json` 都在 `<R>/` 下；根布局下两者在项目根 `.claude/` 与根）
 - **怎么进入使用**：`cd <R>` → `npm run e2e -- <模块>`；agent 命令形态 `cd <R> && <PKG> playwright test <test_dir>/<模块>`；Node ≥18 要求与 `pree2e` 守卫
-- **运行产物位置**：`<R>/<test_dir>/<模块>/test-results/`（按模块落盘）、`<R>/playwright-report/`；Playwright 每次运行开始会清空各 project 的 test-results
+- **运行产物位置**：`<R>/<test_dir>/<模块>/test-results/`（按模块落盘）、`<R>/playwright-report/`、`<R>/.playwright-mcp/`（MCP 浏览器快照 / console log，server cwd 在 e2e_root）；三者均已 gitignore；Playwright 每次运行开始会清空各 project 的 test-results
 - **跳过了哪些（已存在）/ 不达标项与补丁**（按 Step 3 开头的规则逐条列）
 - **★ MCP 状态按 Step 3 实测给动作**（两种布局统一，`.mcp.json` 在 e2e_root；不是看 `claude mcp list` 的 Connected）：
   - `<R>/.mcp.json` 已生成且 e2e_root 下 `test_list` 能列出测试 → 「**从 `<R>` 启动** Claude Code（子目录布局不要从 git 根启动，那里没有 `.mcp.json`），首次批准项目 MCP 后即可用」；`test_list` 失败 → 贴失败输出，核对 `.mcp.json` 的 args 是否为本地 cli + `--config` 且路径相对 e2e_root、`<R>/node_modules/@playwright/test/cli.js` 是否存在；连接失败看日志 `~/Library/Caches/claude-cli-nodejs/<会话目录 slug>/mcp-logs-playwright-test/*.jsonl`（按启动目录分目录，错误原文在里面）
   - 本机存在同名 user 级注册（Step 1 A4）→ 贴 `claude mcp remove playwright-test -s user`，说明「不要留两份；user 级在任何布局下都不推荐」；**不要**再给 `claude mcp add -s user` 命令，也不要换成 `npx @playwright/mcp@latest`（没有 `generator_*` / `planner_*` 工具）
 - **★ 登录链路**（一行写清，flow=sso 时必列）：`login.flow` + 入口 → （门户 → 表单必做步骤 →）回调页 → 进系统；用了哪个 fixture 模板；**待补全项**逐条列（门户不在同仓导致字段探不到 / 门户验证码开但滑块未实现 / `login.sso.*` 留空的项），对应到 config 字段名
 - **新机器剩余手动步骤**（按本次探测逐条列，没有的不列）：装 Node 20（若 Step 3 停在此处）/ 下载浏览器（含镜像命令）/ 填凭据 / 起被测环境 / 跑冒烟 / 补滑块或 SSO 待补全项（见上一条）/ 删除本机同名 user 级 MCP 注册（若有）/ 删除 git 根残留的旧版 `.mcp.json`（子目录布局迁移时，若有）/ 从 e2e_root 启动 Claude Code 并批准项目 MCP / 删掉与 e2e 冲突的根 `.nvmrc`
-- config 三层优先级一句话（会话内覆盖 > 项目 config > 插件默认）；提醒后续调路径直接编辑 `.claude/playwright-test.config.yaml`，无需重新 init；**换目标环境（dev ↔ sit）时 `login.flow` / `login.sso.*` / `login.fields.*` / `login.url` 要一起改，且 fixture 要换成对应 flow 的模板**（两套定位器不通用）
+- config 三层优先级一句话（会话内覆盖 > 项目 config > 插件默认）；提醒后续调路径直接编辑 `<R>/.claude/playwright-test.config.yaml`，无需重新 init；**换目标环境（dev ↔ sit）时 `login.flow` / `login.sso.*` / `login.fields.*` / `login.url` 要一起改，且 fixture 要换成对应 flow 的模板**（两套定位器不通用）

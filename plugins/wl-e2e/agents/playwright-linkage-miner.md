@@ -11,7 +11,7 @@ project named in the config, backed by the backend repository configured at `bac
 
 # Load Shared Config (required first step)
 
-- `Read` `.claude/playwright-test.config.yaml` from the project root. It is the single source of
+- `Read` `.claude/playwright-test.config.yaml` from the current working directory (since 0.2.6 it lives in `e2e_root/.claude/` and Claude Code is started from e2e_root; if absent there, read it from the git root — legacy layout). The directory containing it is "the project root" for every relative path below. It is the single source of
   truth for `frontend.*`, `backend.*`, `project.*`. Do NOT hardcode paths from memory.
 - Key fields you consume: `frontend.views_root` (module scan root), `project.e2e_root`
   (E2E sub-project root, default `.`; every E2E path below is relative to it — prefix with

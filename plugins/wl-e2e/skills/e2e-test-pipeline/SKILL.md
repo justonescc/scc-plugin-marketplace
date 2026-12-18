@@ -1,6 +1,6 @@
 ---
 name: e2e-test-pipeline
-description: Use when the user asks to run existing Playwright E2E tests, create a Playwright E2E test plan, generate E2E test files, or heal failing E2E tests for a web module (e.g. a business CRUD module under src/views), or asks for the complete E2E pipeline 测试计划+生成测试+修复 with three-pass verification (检查3次). Requires project config .claude/playwright-test.config.yaml (run /wl-e2e:init first if missing).
+description: Use when the user asks to run existing Playwright E2E tests, create a Playwright E2E test plan, generate E2E test files, or heal failing E2E tests for a web module (e.g. a business CRUD module under src/views), or asks for the complete E2E pipeline 测试计划+生成测试+修复 with three-pass verification (检查3次). Requires project config .claude/playwright-test.config.yaml in the working directory (run /wl-e2e:init first if missing).
 ---
 
 # E2E Test Pipeline（Linkage Miner → Planner → Generator → Healer）
@@ -15,15 +15,15 @@ description: Use when the user asks to run existing Playwright E2E tests, create
 
 ## 项目配置（每次必读）
 
-所有路径与登录值来自项目根 `.claude/playwright-test.config.yaml`：
+所有路径与登录值来自 `.claude/playwright-test.config.yaml`——**先找会话 cwd 下的**（0.2.6 起子目录布局在 e2e_root/.claude/，Claude Code 从 e2e_root 启动时 cwd 即是），没有再找 git 根 `.claude/`（根布局，或 0.2.5 及以前的子目录布局）。下文「项目根」一律指 config 所在目录：
 `project.e2e_root`（E2E 子项目根，默认 `.`）、`project.pkg_manager`、`frontend.test_dir`（E2E 根，相对 e2e_root，默认 `tests/e2e`）、`frontend.views_root`、`frontend.vue_dirs`、`frontend.fixtures_auth`、
 `login.*`、`backend.api_prefix`、`health_check.{url,slow_threshold_ms}`。
-**该文件不存在 → 先执行 `/wl-e2e:init`（项目初始化），不要凭猜测继续。**
+**两处都没有 → 先执行 `/wl-e2e:init`（项目初始化），不要凭猜测继续。**
 
-**路径基准（两条，务必分清）**：`test_dir` / `fixtures_auth` / `login.storage_state` / `.env.e2e.local` **相对 e2e_root**；`vue_dirs` / `backend.repo_path` 相对 `frontend.root`；`views_root` 相对项目根。在项目根用 Read / Write / Glob 操作 E2E 内部路径时拼 `<e2e_root>/` 前缀（为 `.` 时省略；`test_dir` 为 `.` 时也省略）。下文 `<test_dir>/...` 在 e2e_root 内执行时按原样写，在项目根操作文件时加前缀。**会话 cwd 可能是项目根也可能是 e2e_root**（子目录布局下 Claude Code 应从 e2e_root 启动，MCP 才可用，见 Pre-flight 第 8 条）：`pwd` 已是 e2e_root 时省略 `cd <e2e_root>`；项目根路径（`.claude/playwright-test.config.yaml`、`<views_root>`、`<frontend.root>`）按 e2e_root 到项目根的层级拼 `../`。
+**路径基准（两条，务必分清）**：`test_dir` / `fixtures_auth` / `login.storage_state` / `.env.e2e.local` **相对 e2e_root**；`vue_dirs` / `backend.repo_path` 相对 `frontend.root`；`views_root` 相对项目根（= config 所在目录）。在项目根用 Read / Write / Glob 操作 E2E 内部路径时拼 `<e2e_root>/` 前缀（为 `.` 时省略；`test_dir` 为 `.` 时也省略）。下文 `<test_dir>/...` 在 e2e_root 内执行时按原样写，在项目根操作文件时加前缀。**0.2.6 子目录布局下 config 与 `.mcp.json` 都在 e2e_root、`e2e_root` 为 `.`，会话 cwd = 项目根 = e2e_root，三者重合，前缀与 `cd` 全部省略**；只有 0.2.5 及以前的子目录布局（config 在 git 根、`e2e_root` 非 `.`）才需要区分 cwd 并拼 `../`——Claude Code 从 e2e_root 启动（MCP 要求，见 Pre-flight 第 8 条），项目根路径（config、`<views_root>`、`<frontend.root>`）按 e2e_root 到 git 根的层级拼 `../`。
 
 **执行前缀 `<PKG>`（按 `project.pkg_manager` 展开）**：npm → `npm exec --`（**必须带 `--`**，否则 `--list` / `--reporter` 被 npm 吞掉变成无参真跑）；pnpm → `pnpm exec`；yarn → `yarn`；bun → `bunx`。
-**所有 playwright 命令以 e2e_root 为 cwd**（Playwright 只在 cwd 找 config，npm 只从 cwd 找依赖）：`cd <e2e_root> && <PKG> playwright test <test_dir>/<模块> --reporter=list`。在项目根直接跑会回退到全局 playwright 或 npx 下载，报 `two different versions of @playwright/test` 之类错误。
+**所有 playwright 命令以 e2e_root 为 cwd**（Playwright 只在 cwd 找 config，npm 只从 cwd 找依赖）：`cd <e2e_root> && <PKG> playwright test <test_dir>/<模块> --reporter=list`。不在 e2e_root 下跑会回退到全局 playwright 或 npx 下载，报 `two different versions of @playwright/test` 之类错误。
 
 配置里 `${ENV_NAME}` 引用的敏感值从 **e2e_root 下**的 `.env.e2e.local` 解析后使用，不写进任何落盘 spec。
 

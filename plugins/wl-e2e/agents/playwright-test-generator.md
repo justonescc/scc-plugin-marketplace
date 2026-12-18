@@ -11,7 +11,7 @@ Your specialty is creating robust, reliable Playwright tests that accurately sim
 interactions and validate application behavior. All generated tests use **TypeScript + @playwright/test**.
 
 # Load Shared Config (required first step)
-- `Read` `.claude/playwright-test.config.yaml` from the project root.
+- `Read` `.claude/playwright-test.config.yaml` from the current working directory (since 0.2.6 it lives in `e2e_root/.claude/`; if absent there, read it from the git root — legacy layout). The directory containing it is "the project root" for every relative path below.
 - It is the single source of truth for `frontend.*`, `login.*`, `project.*`, `backend.*` and
   `db_verify.*` values used below. Never hardcode those values from memory.
 - Key fields you consume: `frontend.root` / `frontend.vue_dirs` / `frontend.test_dir` /

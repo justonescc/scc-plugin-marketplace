@@ -2,6 +2,28 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
+## [0.2.6] — 2026-12-18
+
+来源：0.2.5 把 `.mcp.json` 收进 e2e_root 后，weiyuntong 子目录布局的 git 根仍留着一个 E2E 文件——`.claude/playwright-test.config.yaml`。用户要求 config 也收进 `e2e/`，让 `e2e/` 完全自治、根目录不留任何 E2E 文件。config-schema 原本就把 `e2e_root` / `frontend.root` 定义为「相对 config 所在项目根」，所以本次是把这条定义正式化（**config 所在目录 = 项目根 = 所有相对路径的基准**）并把文件位置改为跟 e2e_root 走，不是改语义。
+
+### 变更
+
+- **config 位置跟 e2e_root 走**：init 在 `<e2e_root>/.claude/playwright-test.config.yaml` 生成（根布局下 `<e2e_root>` = 项目根，**零变化**）；子目录布局下 config 内 `e2e_root` 填 `.`，`frontend.root` / `views_root` 相对 e2e_root 写 `../<前端>`（init B10 新增旧版探测、Step 3 新增迁移指引：移文件 + 改三个字段 + 删根目录那份）；`backend.repo_path` / `test_dir` / `fixtures_auth` / `storage_state` 不变。
+- **向后兼容**：0.2.5 及以前放在 git 根的子目录布局 config 继续可用——pipeline 与四个 agent 的读取顺序统一为「先 cwd，没有再 git 根」，读到后以 config 所在目录为基准，`e2e_root` 非 `.` 时照旧拼前缀。
+- **pipeline**：项目配置段改写（两步探测 + 「项目根」= config 所在目录）；路径基准段改写——0.2.6 子目录布局下 cwd = 项目根 = e2e_root 三者重合，前缀与 `cd` 全部省略；老布局才拼 `../`。Pre-flight 第 1 条「在项目根直接跑」改为「不在 e2e_root 下跑」。
+- **agents**（miner / generator / healer / planner）：config 读取位置同步改为两步探测，其余 `<e2e_root>` 前缀逻辑不动。
+- **references**：config-schema 基准表、字段表、示例、修改配置节同步；config-defaults 头部注释与 `e2e_root` / `frontend.root` 注释同步。
+- **`.gitignore` 模板补三项**（子目录布局模板 + 根布局追加项 + Step 5 产物位置）：`.playwright-mcp/`（MCP 浏览器页面快照与 console log——server cwd 在 e2e_root 后落到这里）、`.playwright-artifacts-*/`（runner 被强杀的残留）、`blob-report/`。weiyuntong 盘点时发现这三类此前未被盖住会误入库；git 根还残留 user 级 MCP 时代的 `.playwright-mcp/`（91 个页面快照 + 21 个 console log，Dec 7 ~ Dec 18）与根 `.gitignore` 的一条 `.playwright-mcp`。
+- 与 0.2.5 合起来：子目录布局下 git 根不再有任何 E2E 文件，`cd e2e && claude` 即可完整使用。
+
+### 迁移（已有子目录布局项目）
+
+`mv <git根>/.claude/playwright-test.config.yaml <e2e_root>/.claude/`；`e2e_root` 改 `.`，`frontend.root` / `views_root` 加 `../` 前缀；其余字段不动。也可以不迁——老位置继续可用。
+
+### 已验证
+
+- weiyuntong 迁移后以 `e2e/` 为 cwd：`../wlclouds-service-web/src/views/smartFleet/tire/index.vue`、`../wlclouds-service-platform/` 均可达；Playwright 侧代码（config.ts / fixtures / auth spec）不读 config.yaml，零代码影响。
+
 ## [0.2.5] — 2026-12-18
 
 来源：weiyuntong（子目录布局 `e2e/`）实测 playwright-test MCP 每次从 `e2e/` 启动 Claude Code 都 `CONNECTION_CLOSED`，用户只能「反复重进」。MCP 日志（`~/Library/Caches/claude-cli-nodejs/<启动目录 slug>/mcp-logs-playwright-test/`）给出原文：`Cannot find module '…/weiyuntong/e2e/e2e/node_modules/@playwright/test/cli.js'`——Claude Code 启动 MCP 子进程的 cwd 是会话启动目录，而 0.2.3 起放在 git 根的 `.mcp.json` args 写 `e2e/node_modules/...`，只有从 git 根启动才对。统计：从 `e2e/` 启动 0/3 成功，从根启动 6/6 成功。

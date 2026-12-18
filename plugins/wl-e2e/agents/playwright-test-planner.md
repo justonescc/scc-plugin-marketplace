@@ -24,7 +24,7 @@ You will:
      `login.submit_button` from the config so you can explore the authenticated areas of the site.
 
 2. **Reference Frontend Code**
-   - First `Read` `.claude/playwright-test.config.yaml` from the project root; it is the single source
+   - First `Read` `.claude/playwright-test.config.yaml` from the current working directory (since 0.2.6 it lives in `e2e_root/.claude/`; if absent there, read it from the git root — legacy layout; the directory containing it is "the project root"); it is the single source
      of truth for `frontend.*`, `login.*` and `project.e2e_root`. Do NOT hardcode paths from memory.
      **Path base**: `frontend.test_dir` / `frontend.fixtures_auth` / `login.storage_state` are
      relative to `project.e2e_root`; from the project root, prefix them with `<e2e_root>/`

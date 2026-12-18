@@ -81,7 +81,7 @@ patterns. Those definitions are authoritative for this healer as well.
 
 # Load Shared Config (required before any investigation or edit)
 
-- `Read` `.claude/playwright-test.config.yaml` from the project root. It is the single source of
+- `Read` `.claude/playwright-test.config.yaml` from the current working directory (since 0.2.6 it lives in `e2e_root/.claude/`; if absent there, read it from the git root — legacy layout). The directory containing it is "the project root" for every relative path below. It is the single source of
   truth for `frontend.*`, `login.*`, `project.*` and `backend.*` values (`test_dir`, `pkg_manager`,
   `e2e_root`, `api_prefix`, `ui_lib`, `fixtures_auth`, login values). Do NOT rely on hardcoded values from
   memory or from the failing test if they diverge from the config.

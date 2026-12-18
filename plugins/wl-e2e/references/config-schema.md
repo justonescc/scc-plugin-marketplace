@@ -5,21 +5,21 @@
 ## 三层优先级（高 → 低）
 
 1. **会话内覆盖**：主会话派发 agent 时显式指定的值（如临时指定模块）
-2. **项目配置**：项目根 `.claude/playwright-test.config.yaml`
+2. **项目配置**：`.claude/playwright-test.config.yaml`——**位置跟 e2e_root 走**：0.2.6 起子目录布局在 `<e2e_root>/.claude/`（Claude Code 从 e2e_root 启动，cwd 即是），根布局在项目根 `.claude/`；0.2.5 及以前放在 git 根的子目录布局 config 继续可用（先找 cwd，没有再找 git 根）。下文「项目根」一律指 **config 文件所在目录**（含 `.claude/` 的那一层）
 3. **插件默认**：`references/config-defaults.yaml`
 
 ## 路径基准与执行目录（最重要的一条规则）
 
 | 基准 | 适用于 | 说明 |
 |------|--------|------|
-| **`project.e2e_root`** | `frontend.test_dir`、`frontend.fixtures_auth`、`login.storage_state`、`.env.e2e.local`、`playwright.config.ts`、`node_modules/` | E2E 子项目根，相对 config 所在项目根，默认 `.`（项目根本身）。**所有 playwright 命令以它为 cwd**：`cd <e2e_root> && <PKG> playwright test <test_dir>/<模块>` |
-| `frontend.root` | `frontend.vue_dirs`、`backend.repo_path` | 前端仓库根，相对项目根；前后端同仓时 `"."` |
-| 项目根 | `frontend.views_root`、config 文件本身 | agent 从项目根 cwd 直接 Glob/Read |
+| **`project.e2e_root`** | `frontend.test_dir`、`frontend.fixtures_auth`、`login.storage_state`、`.env.e2e.local`、`playwright.config.ts`、`node_modules/` | E2E 子项目根，相对 config 所在目录（项目根），默认 `.`。0.2.6 子目录布局下 config 就放在 e2e_root 里，因此填 `.`；只有 0.2.5 及以前 config 在 git 根的子目录布局才写子目录名（如 `e2e`）。**所有 playwright 命令以它为 cwd**：`cd <e2e_root> && <PKG> playwright test <test_dir>/<模块>` |
+| `frontend.root` | `frontend.vue_dirs`、`backend.repo_path` | 前端仓库根，相对项目根；前后端同仓时 `"."`；0.2.6 子目录布局下被测前端是兄弟目录，写 `"../<前端目录>"` |
+| 项目根（= config 所在目录） | `frontend.views_root`、config 文件本身 | agent 以 config 所在目录为基准 Glob/Read；0.2.6 子目录布局下 `views_root` 写 `"../<前端目录>/src/views"` |
 
-- agent 在项目根用 Read / Write / Glob 操作 E2E 内部路径时，拼 **`<e2e_root>/<路径>`**（`e2e_root` 为 `.` 时省略前缀）。例：`e2e_root: e2e` + `test_dir: "."` → 产出目录 `e2e/<模块>/`，登录态 `e2e/.auth/storage_state.json`。
+- agent 在项目根用 Read / Write / Glob 操作 E2E 内部路径时，拼 **`<e2e_root>/<路径>`**（`e2e_root` 为 `.` 时省略前缀）。例（0.2.5 及以前，config 在 git 根）：`e2e_root: e2e` + `test_dir: "."` → 产出目录 `e2e/<模块>/`，登录态 `e2e/.auth/storage_state.json`；例（0.2.6 子目录布局，config 在 `e2e/.claude/`）：`e2e_root: .` + `test_dir: "."` → 相对 config 目录就是 `<模块>/`、`.auth/storage_state.json`，`frontend.root: ../wlclouds-web`。
 - `test_dir` 为 `"."` 时表示模块目录直接在 e2e_root 下（`<e2e_root>/<模块>/`），路径里省略它。
-- `e2e_root` 为 `"."` 时三个基准重合，与 0.1.x 行为完全一致。
-- **为什么要有 e2e_root**：Playwright 只在 cwd 找 config，npm 只从 cwd 向上找 `@playwright/test`。monorepo 里前端子项目常锁 Node 14（node-sass 4 / webpack 4），与 Playwright 要求的 Node ≥18 无法共存于一个 package.json，此时 E2E 必须独立成子目录、自带 package.json。根目录不留任何 E2E 文件（除本 config）。
+- `e2e_root` 为 `"."` 时三个基准重合（根布局，以及 0.2.6 子目录布局——此时 e2e_root 自己就是「项目根」，被测前端 / 后端在兄弟目录 `../`），与 0.1.x 行为完全一致。
+- **为什么要有 e2e_root**：Playwright 只在 cwd 找 config，npm 只从 cwd 向上找 `@playwright/test`。monorepo 里前端子项目常锁 Node 14（node-sass 4 / webpack 4），与 Playwright 要求的 Node ≥18 无法共存于一个 package.json，此时 E2E 必须独立成子目录、自带 package.json。根目录不留任何 E2E 文件（0.2.6 起含本 config；`.mcp.json` 同样在 e2e_root）。
 
 ### 执行前缀 `<PKG>`（按 `project.pkg_manager` 展开）
 
@@ -38,7 +38,7 @@
 |------|------|------|------|
 | `project.name` | string | 目录名 | 项目名，用于报告标题 |
 | `project.language` | string | `zh` | 计划/联动图产出语言（代码标识符保持原文） |
-| `project.e2e_root` | string | `"."` | E2E 子项目根（相对项目根）。独立子目录时 init 在其中生成 `package.json` / `node_modules` / `playwright.config.ts` / `.gitignore`，不改根 package.json。见上「路径基准」 |
+| `project.e2e_root` | string | `"."` | E2E 子项目根（相对 config 所在目录）。0.2.6 子目录布局 config 就在其中，填 `"."`；0.2.5 及以前 config 在 git 根时填子目录名。独立子目录时 init 在其中生成 `package.json` / `node_modules` / `playwright.config.ts` / `.gitignore`，不改根 package.json。见上「路径基准」 |
 | `project.pkg_manager` | string | `pnpm` | `pnpm` / `npm` / `yarn` / `bun`；展开为执行前缀 `<PKG>`（见上表）。**独立子目录布局固定 `npm`**（init 生成的是 npm 工程，前端用 pnpm / yarn 不影响） |
 | `project.ui_lib` | string | — | 主 UI 组件库（element-plus / element-ui / ant-design-vue / naive-ui…）；agent 提示词按此适配定位器策略 |
 | `frontend.root` | string | `"."` | 前端仓库根，相对 config 所在项目根；前后端同仓时 `"."` |
@@ -79,9 +79,11 @@
 任何字段值可写 `${ENV_NAME}`。运行时解析顺序：进程环境变量 → **e2e_root 下**的 `.env.e2e.local`（`KEY=value` 一行一个）。
 
 ```
-# .claude/playwright-test.config.yaml（入库，无敏感值）
+# e2e/.claude/playwright-test.config.yaml（入库，无敏感值；0.2.6 子目录布局，相对路径以本文件所在目录为基准）
 project:
-  e2e_root: e2e
+  e2e_root: .
+frontend:
+  root: ../<前端目录>
 login:
   username: "${E2E_USERNAME}"
   password: "${E2E_PASSWORD}"
@@ -98,4 +100,4 @@ E2E_PASSWORD=真实密码
 
 ## 修改配置
 
-直接编辑项目根 `.claude/playwright-test.config.yaml` 即可，无需重新安装插件。改完在下一轮 agent/skill 调用时自动生效（它们每次都重新读文件）。
+直接编辑 config 即可（`.claude/playwright-test.config.yaml`；子目录布局在 `e2e/.claude/`），无需重新安装插件。改完在下一轮 agent/skill 调用时自动生效（它们每次都重新读文件）。
