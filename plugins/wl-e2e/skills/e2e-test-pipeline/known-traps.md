@@ -94,7 +94,7 @@
 | **代理在 MCP 浏览器里用 `browser_type` 输账号密码登录** | 密码进工具调用参数 / transcript。登录态由主会话跑 auth spec 刷新（Pre-flight 第 3 条），代理用 `browser_set_storage_state` **只传文件路径**加载 `<e2e_root>/<login.storage_state>`；缺失 / 过期 → 停下让主会话刷新（healer 有 Bash，可自己跑 auth spec） |
 | **tsc 校验报 `Cannot find name 'process'` / `Cannot find module 'node:fs'`**（fixture 用到 `process` / `__dirname` / `node:fs`） | e2e 工程 devDependencies 补 `@types/node` + `typescript`（init 已生成；`npx tsc` 缺 typescript 会去下载） |
 | **`npm exec -- playwright test --list` 在 Node 14 下只报语法错误** | `pree2e` 守卫只挂 `npm run`，不覆盖 `npm exec` / `npx`；先切 Node ≥18（`cd e2e && nvm use`，e2e 有 `.nvmrc`） |
-| **全新机器没有全局 playwright** | `@playwright/test` 取 `npm view` latest 并下载浏览器（国内 `PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright`）；user 级 MCP 的 `npx playwright` 会自动拉 latest（npm ≥7 非交互不卡提示），与项目版本可能不一致 → `npm i -g playwright@<项目同版本>`（不装浏览器），或子目录布局直接用项目级 `.mcp.json` |
+| **全新机器没有全局 playwright** | `@playwright/test` 取 `npm view` latest 并下载浏览器（国内 `PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright`）；user 级 MCP 的 `npx playwright` 会自动拉 latest（npm ≥7 非交互不卡提示），与项目版本可能不一致 → `npm i -g playwright@<项目同版本>`（不装浏览器），或直接用 e2e_root 下的项目级 `.mcp.json` |
 | **`.env.e2e.local` 的值加引号 / 行内注释** | 读取器按 `=` 之后整行取值：`E2E_HEADLESS=1 # x` ≠ `1`；值不加引号、不写行内注释 |
 
 ## 常用命令

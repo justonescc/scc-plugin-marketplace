@@ -2,6 +2,25 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
+## [0.2.5] — 2026-12-18
+
+来源：weiyuntong（子目录布局 `e2e/`）实测 playwright-test MCP 每次从 `e2e/` 启动 Claude Code 都 `CONNECTION_CLOSED`，用户只能「反复重进」。MCP 日志（`~/Library/Caches/claude-cli-nodejs/<启动目录 slug>/mcp-logs-playwright-test/`）给出原文：`Cannot find module '…/weiyuntong/e2e/e2e/node_modules/@playwright/test/cli.js'`——Claude Code 启动 MCP 子进程的 cwd 是会话启动目录，而 0.2.3 起放在 git 根的 `.mcp.json` args 写 `e2e/node_modules/...`，只有从 git 根启动才对。统计：从 `e2e/` 启动 0/3 成功，从根启动 6/6 成功。
+
+### 变更
+
+- **`.mcp.json` 跟 e2e_root 走，不再固定 git 根**：init 在 `<e2e_root>/.mcp.json` 生成注册，两种布局内容完全一致（`args: ["node_modules/@playwright/test/cli.js", "run-test-mcp-server", "--config", "playwright.config.ts"]`，相对 e2e_root）；根布局下 e2e_root = 项目根，**行为与旧版相同、零影响**。子目录布局下 Claude Code 从 e2e_root 启动即可用（`cd e2e && claude`），不再依赖启动目录恰好是 git 根。
+- **init**：A4 探测位置改为 `<R>/.mcp.json`，并新增「git 根残留旧版 `.mcp.json`（args 带子目录前缀）→ 迁移删除、不留两份」；Step 3 说明重写（cwd 机制、实测数据、为什么是 e2e_root）；Step 5 动作从「重启 Claude Code」改为「从 e2e_root 启动 Claude Code」，目录树的根目录不再含 `.mcp.json`，新机器手动步骤补「删 git 根旧版 .mcp.json」。
+- **pipeline Pre-flight 第 8 条**：新增前置检查 ⓪「子目录布局下 `pwd` 必须是 e2e_root」，不是则停止并提示从 e2e_root 重启（原目录重进无效，先让子代理落盘）；不可用提示同步改为「从 e2e_root 启动」；补 MCP 日志位置。路径基准段补「会话 cwd 可能是项目根或 e2e_root」的换算规则。Common Mistakes 新增「从 git 根启动 / `.mcp.json` 留在 git 根」一条。
+- **补记 7e6d253（已随 main 推送、未单独发版）**：Planner 强制产出 `test.cases.md` 用例清单并与 `test.plan.md` 双向同步；Generator / Healer 回写执行状态；config-schema 把 `test.cases.md` 列入 test_dir 产物。
+
+### 迁移（已有子目录布局项目）
+
+`mv <git根>/.mcp.json <e2e_root>/.mcp.json`，args 去掉 `<R>/` 前缀；git 根不再保留 `.mcp.json`；此后从 `<e2e_root>` 启动 Claude Code。根布局项目无需任何操作。
+
+### 已验证
+
+- weiyuntong 迁移后以 `e2e/` 为 cwd 按 `.mcp.json` 的 args 起 server，`initialize` 秒回 `Playwright Test Runner 1.60.0`；Claude Code 侧加载待用户从 `e2e/` 重进后确认。
+
 ## [0.2.4] — 2026-12-02
 
 来源：在 weiyuntong monorepo（Vue 2 service-web + Vue 3 统一登录门户）清除全部 E2E 产物后从零重跑 `/wl-e2e:init`，发现 init 对 SSO 登录链路只有一句话探测、fixture 模板硬编码「离开 /login 即成功」，SSO 项目 init 出来的骨架必错，只能靠会话内手改。本版把「登录链路」做成 init 探测 → 用户确认 → config 结构化字段 → 按 flow 选模板的完整闭环。
