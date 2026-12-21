@@ -64,8 +64,9 @@ export interface LoginOptions {
 
 /* ---------- 从 config 映射的常量（init 替换） ---------- */
 
-/** 登录页地址（config: login.url；可用 E2E_LOGIN_URL 覆盖） */
-export const LOGIN_URL = process.env.E2E_LOGIN_URL || '<login.url>'
+/** 登录页地址（唯一来源：e2e_root/.env.e2e.local 的 E2E_LOGIN_URL；config login.url 仅作文档记录，不参与运行）。
+ *  地址不设硬编码兜底：init 扫描出的地址可能不准（如把 OSS 桶直连当 Web 入口），强制走 env 由用户核对。 */
+export const LOGIN_URL = process.env.E2E_LOGIN_URL || ''
 
 /** 表单字段定位（config: login.fields.*） */
 const TENANT_INPUT = '<login.fields.tenant>'
@@ -111,6 +112,8 @@ export async function login(page: Page, opts: LoginOptions = {}): Promise<void> 
     storagePath = STORAGE_STATE_PATH,
     maxRetries = 5
   } = opts
+
+  if (!LOGIN_URL) throw new Error('缺少 E2E_LOGIN_URL：请在 e2e_root/.env.e2e.local 配置被测登录页完整地址（init 扫描值仅供参考，请核对）')
 
   // 存量令牌（过期 / refresh-token 已轮换）会让路由守卫把 /login 异步弹回主页，登录表单永不出现。
   // 且守卫跳转是异步的，goto 返回时 url 可能仍停在 /login —— 统一：清 localStorage + reload 强制重读。

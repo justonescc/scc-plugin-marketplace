@@ -172,7 +172,7 @@ Workflow (in this exact order, no shortcuts):
 
 ### Phase 2 — Open ONE browser_* session, never close until done
 
-1. `browser_navigate` to `<login.url>` from the config (only to open the context).
+1. `browser_navigate` to `E2E_LOGIN_URL` from `<e2e_root>/.env.e2e.local` (the sole source of web addresses; config `login.url` is only a `${E2E_*}` doc reference) — only to open the context. Verify the value is the browser-facing URL, not an OSS bucket direct link (`Content-Disposition: attachment` → `Download is starting`).
 2. Restore the saved login state: `browser_set_storage_state` with the **file path** of the
    **default role** (`<e2e_root>/<login.accounts[0].storage_state>`; single-role projects
    `<e2e_root>/<login.storage_state>`; in both, replace `<DB>` with the current target db first —
@@ -203,7 +203,7 @@ async (page) => {
   )
 
   // 3. Navigate (and reload if already on the URL — app store cache).
-  //    SITE = origin of <login.url>; ROUTE = the app route of the page under test
+  //    SITE = origin of E2E_BASE_URL from .env.e2e.local; ROUTE = the app route of the page under test
   //    (take it from the failing spec's own goto call).
   await page.goto(`${SITE}/#/index`)
   await page.waitForLoadState('networkidle')
@@ -335,7 +335,7 @@ Your workflow (single-browser, all-inline):
 4. **Frontend Code Scan**: Use `Glob`, `Grep`, `Read` on the paths from `frontend.root` joined
    with each entry in `frontend.vue_dirs` (from the config) to locate the current component(s)
    involved in the failing step and note their current selectors, labels, and structure.
-5. **Open ONE persistent browser session**: `browser_navigate` to `<login.url>` (only to open the
+5. **Open ONE persistent browser session**: `browser_navigate` to `E2E_LOGIN_URL` from `.env.e2e.local` (only to open the
    context), `browser_set_storage_state` with the path of the default role's storage file
    (`<e2e_root>/<login.accounts[0].storage_state>`; single-role: `<login.storage_state>`; replace
    `<DB>` with the current target db first), then

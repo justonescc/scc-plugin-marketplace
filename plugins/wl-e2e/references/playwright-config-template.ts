@@ -81,7 +81,7 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never', outputFolder: path.join(E2E_ROOT, 'playwright-report') }]],
   use: {
     browserName: 'chromium',
-    baseURL: process.env.E2E_BASE_URL || '<base_url>',
+    baseURL: process.env.E2E_BASE_URL,   // 唯一来源：e2e_root/.env.e2e.local；不设硬编码兜底（init 扫描值可能不准）
     headless: HEADLESS,
     viewport: { width: 1440, height: 900 },
     trace: 'retain-on-failure',

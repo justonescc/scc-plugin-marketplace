@@ -4,7 +4,7 @@
  *   `login.flow: local`（本地账号密码直登）用 auth-fixture-template.ts，不要用本文件）
  *
  * 适用链路（init Step 1 B9 探测，monorepo 试点实测：Vue 2 service-web + Vue 3 统一登录门户）：
- *   1. 打开被测前端入口 <login.url> → 路由守卫发现未登录 → location.href 跳门户（SSOLogin() 一类函数，
+ *   1. 打开被测前端入口（.env.e2e.local 的 E2E_LOGIN_URL）→ 路由守卫发现未登录 → location.href 跳门户（SSOLogin() 一类函数，
  *      目标 = 门户 <login.sso.portal_host> + /sso?redirectUri=<被测 origin><login.sso.callback_path>&clientId=...）
  *   2. 门户渲染自己的登录表单（UI 库可能与被测前端不同，见 <login.sso.portal_ui_lib>）：
  *      账号 + 密码 + ★必做步骤 <login.sso.pre_submit>（如勾《用户协议》，不做则登录按钮 :disabled）→ 点登录
@@ -77,11 +77,13 @@ export interface LoginOptions {
 
 /* ---------- 从 config 映射的常量（init 替换） ---------- */
 
-/** 被测前端入口（config: login.url；可用 E2E_LOGIN_URL 覆盖）——守卫自动跳门户，不要直接写门户 URL（带 clientSecret 不能入库） */
-export const LOGIN_URL = process.env.E2E_LOGIN_URL || '<login.url>'
+/** 被测前端入口（唯一来源：e2e_root/.env.e2e.local 的 E2E_LOGIN_URL；config login.url 仅作文档记录）——守卫自动跳门户，不要直接写门户 URL（带 clientSecret 不能入库）。
+ *  地址不设硬编码兜底：init 扫描值可能不准，强制走 env 由用户核对。 */
+export const LOGIN_URL = process.env.E2E_LOGIN_URL || ''
 
-/** 被测前端 origin：登录成功后 URL 回到这里（被测前端的 localStorage / token 也在这里） */
-export const APP_ORIGIN = new URL(LOGIN_URL).origin
+/** 被测前端 origin：登录成功后 URL 回到这里（被测前端的 localStorage / token 也在这里）。
+ *  空地址时给占位 origin，让模块可加载；login() 里会先校验 E2E_LOGIN_URL 非空再 goto。 */
+export const APP_ORIGIN = LOGIN_URL ? new URL(LOGIN_URL).origin : 'http://localhost.invalid'
 
 /** 门户域（config: login.sso.portal_host）：fixture goto 入口后 waitForURL 到此域再操作 */
 const SSO_PORTAL_HOST = '<login.sso.portal_host>'
@@ -141,6 +143,8 @@ export async function login(page: Page, opts: LoginOptions = {}): Promise<void> 
     storagePath = STORAGE_STATE_PATH,
     maxRetries = 5
   } = opts
+
+  if (!LOGIN_URL) throw new Error('缺少 E2E_LOGIN_URL：请在 e2e_root/.env.e2e.local 配置被测前端入口（init 扫描值仅供参考，请核对）')
 
   // 1. 打开被测前端入口：守卫发现未登录 → location.href 跳门户。等到 URL 落在门户域再操作
   //    （goto 返回时可能还在被测前端，表单尚未渲染）

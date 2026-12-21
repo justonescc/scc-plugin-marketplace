@@ -2,6 +2,22 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
+## [1.1.1] — 2026-12-21
+
+来源：铁建投项目 1.1.0 init 后冒烟挂 `page.goto: Download is starting`——init 的 B12 扫描把 OSS 桶直连域名当作 Web 入口写进 fixture 的硬编码兜底（`|| '<login.url>'` / `|| '<base_url>'`），而桶对 index.html 设了 `Content-Disposition: attachment` 强制下载。用户裁决：**Web 地址唯一来源是 `.env.e2e.local`，扫描值只作候选、可能不准，不写进代码兜底**。
+
+### 变更
+
+- **fixture / playwright.config 去掉地址硬编码兜底**：`auth-fixture-template.ts` / `auth-fixture-sso-template.ts` 的 `LOGIN_URL = process.env.E2E_LOGIN_URL || ''`（sso 的 `APP_ORIGIN` 空地址给占位 origin 防模块加载崩溃，`login()` 内仍先校验）；`session-fixture-template.ts` 的 `BASE_URL = process.env.E2E_BASE_URL || ''` 且 `loadLocalEnv()` 移到读取之前（原来算在前面，env 读不到）；`playwright-config-template.ts` 的 `baseURL: process.env.E2E_BASE_URL`。缺失即明确报错让用户去填 env，不再用可能不准的扫描值兜底。
+- **env 模板地址段由注释改为生效值**：`E2E_BASE_URL=<base_url>` / `E2E_LOGIN_URL=<login.url>` 取消注释、填扫描候选，并附「扫描值可能不准，冒烟前请核对是不是浏览器实际访问的地址；OSS 桶直连带 `Content-Disposition: attachment` 会触发 `Download is starting`」注释。
+- **config 的 `login.url` / `health_check.url` 改为 `${E2E_LOGIN_URL}` / `${E2E_BASE_URL}` 文档引用**（fixture / playwright.config 不读这两个字段）。
+- **init.md 同步**：B12 标注扫描值只作候选、Q4 填 env 不写 config、Step 3 各模板不再替换地址占位符、Step 4 前置加「核对 Web 地址」（curl 探 `Content-Disposition`）、Step 5 新增「Web 地址来源与核对（必写）」段与手动步骤。
+- **config-schema / config-defaults / SKILL / healer**：地址字段说明统一为「env 唯一来源、config 仅文档引用、扫描值需核对」。
+
+### 迁移（已有项目）
+
+已有项目已生成的 fixture 里仍带旧兜底，需按上一节项目侧改动手工去掉（或重新 init 时删除旧 fixture 让它按新模板生成）。已有 `.env.e2e.local` 若 `E2E_BASE_URL` / `E2E_LOGIN_URL` 是注释，取消注释并填浏览器实际访问的地址。
+
 ## [1.1.0] — 2026-12-21
 
 来源：铁建投项目（双库 SIT：测试库 `tiejiantou_erp_sit` / 预发布库 `tiejiantou_erp_test`，运行期由 `restart-test.sh` 按 `DEPLOY_ENV` 切库）首次跑完 1.0.1 init 后，用户指出两处缺口：① 被测后端某一时刻只连一个库，`E2E_DB_DATABASE` 却只切 DB 直查，登录账号与登录态还是不分库的一份——切到预发布库时账号对不上；② init 没有「多租户 / 单租户」的独立判定，env 模板里 `E2E_TENANT=` 靠一句「非多租户项目删掉」手工处理。向后兼容：老 config 不含 `<DB>`、老 env 不变时行为与 1.0.x 完全一致，所以升 MINOR。

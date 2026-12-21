@@ -51,10 +51,10 @@
 | `backend.repo_path` | string | 空 | 后端仓库路径（相对 frontend.root）。**空 → Linkage Miner 输出 REQ-only，Generator 跳过形态 C** |
 | `backend.module_glob` | string | `**/module-*` | 后端业务模块目录 glob |
 | `backend.api_prefix` | string | 空 | REST 前缀（如 `/admin-api`）；mock route 写 `**${API_PREFIX}/xxx**` |
-| `health_check.url` | string | 空 | 被测环境入口 URL，Pre-flight 探延迟用；空 = 跳过 |
+| `health_check.url` | string | 空 | `${E2E_BASE_URL}` 文档引用（地址唯一来源是 `.env.e2e.local` 的 `E2E_BASE_URL`；fixture / playwright.config 不读本字段）；Pre-flight 探延迟用，空 = 跳过 |
 | `health_check.slow_threshold_ms` | number | `3000` | 超过视为慢窗口，提示择时重跑 / `--retries=2` |
 | `login.flow` | string | `local` | 登录链路类型，init Step 1 B9 探测判定：`local`（被测前端自己的登录页直登，成功 = 离开 `/login`）/ `sso`（守卫跳外部门户登录，成功 = 回到被测 origin 且离开回调页）。**决定 fixture 模板**（`auth-fixture-template.ts` / `auth-fixture-sso-template.ts`）。同一仓库 dev 常关 SSO、sit/prod 常开，flow 跟目标环境走 |
-| `login.url` | string | — | 登录入口完整 URL。`local` 填登录页；`sso` 填**被测前端入口**（守卫自动跳门户），不要填门户 URL（跳转参数含 clientSecret 不能入库） |
+| `login.url` | string | — | `${E2E_LOGIN_URL}` 文档引用（地址唯一来源是 `.env.e2e.local` 的 `E2E_LOGIN_URL`；fixture 不读本字段、缺失即报错）。`local` 真实值填登录页；`sso` 填**被测前端入口**（守卫自动跳门户），不要填门户 URL（跳转参数含 clientSecret 不能入库）。init 扫描值可能不准（如 OSS 桶直连触发 `Download is starting`），由用户核对 env |
 | `login.fields.tenant` | string | 空 | 多租户「企业名称」输入框定位；空 = 非多租户，fixture 跳过该字段。`sso` 时填**门户**表单的定位器（门户无租户输入框则留空） |
 | `login.fields.username` | string | `input[name="username"]` | 用户名输入框定位（`sso` 时为门户表单） |
 | `login.fields.password` | string | `input[type="password"]` | 密码输入框定位（`sso` 时为门户表单） |

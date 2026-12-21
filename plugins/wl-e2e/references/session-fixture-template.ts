@@ -34,10 +34,6 @@ import { loadRoles } from './roles'
 const E2E_ROOT = path.resolve(__dirname, '<e2e_root.from_fixtures>')
 const LOCAL_ENV_FILE = path.join(E2E_ROOT, '.env.e2e.local')
 
-/** 被测前端入口（config: login.url 的 origin；可用 E2E_BASE_URL 覆盖） */
-const BASE_URL = process.env.E2E_BASE_URL || '<base_url>'
-const VIEWPORT = { width: 1440, height: 900 }
-
 // 轻量 .env.e2e.local 读取（无 dotenv 依赖；进程环境变量优先）
 function loadLocalEnv(file = LOCAL_ENV_FILE): void {
   try {
@@ -51,6 +47,12 @@ function loadLocalEnv(file = LOCAL_ENV_FILE): void {
   }
 }
 loadLocalEnv()
+
+/** 被测前端入口 origin（唯一来源：e2e_root/.env.e2e.local 的 E2E_BASE_URL；config login.url 仅作文档记录）。
+ *  地址不设硬编码兜底：init 扫描值可能不准，强制走 env 由用户核对。 */
+const BASE_URL = process.env.E2E_BASE_URL || ''
+if (!BASE_URL) throw new Error('缺少 E2E_BASE_URL：请在 e2e_root/.env.e2e.local 配置被测前端入口 origin（init 扫描值仅供参考，请核对）')
+const VIEWPORT = { width: 1440, height: 900 }
 
 /* ---------- 角色清单（运行期从 config 读取，1.0.1：加角色不用重跑 init；1.1.0：登录态路径按目标库分 .auth/<db>/，roles.ts 已替换 <DB>） ---------- */
 

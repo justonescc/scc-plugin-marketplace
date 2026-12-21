@@ -76,8 +76,9 @@ health_check:
 #           同一仓库 dev 常关 SSO、sit/prod 常开——flow 跟着「目标环境」走，换环境要同步改 flow / sso / fields
 login:
   flow: local           # local | sso
-  url: ""               # 登录入口地址（浏览器打开的完整 URL，含协议与端口）；sso 时填被测前端入口（守卫自动跳门户），
-                        # 不要填门户 URL（SSO 跳转参数含 clientSecret，不能入库）
+  url: "${E2E_LOGIN_URL}"   # 文档引用；地址唯一来源是 .env.e2e.local 的 E2E_LOGIN_URL，fixture 不读本字段、缺失即报错。
+                        # local 真实值填登录页；sso 填被测前端入口（守卫自动跳门户），不要填门户 URL（跳转参数含 clientSecret 不能入库）。
+                        # init 扫描值可能不准（如 OSS 桶直连触发 Download is starting），由用户在 env 里核对
   fields:               # 表单字段定位（CSS 或 locator 表达式）；tenant 字段仅在多租户项目需要；sso 时填**门户**表单的定位器
     tenant: ""
     username: 'input[name="username"]'
