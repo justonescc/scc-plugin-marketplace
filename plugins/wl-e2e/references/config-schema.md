@@ -12,7 +12,7 @@
 
 | 基准 | 适用于 | 说明 |
 |------|--------|------|
-| **`project.e2e_root`** | `frontend.test_dir`、`frontend.fixtures_auth`、`login.storage_state`、`.env.e2e.local`、`playwright.config.ts`、`node_modules/` | E2E 子项目根，相对 config 所在目录（项目根），默认 `.`。0.2.6 子目录布局下 config 就放在 e2e_root 里，因此填 `.`；只有 0.2.5 及以前 config 在 git 根的子目录布局才写子目录名（如 `e2e`）。**所有 playwright 命令以它为 cwd**：`cd <e2e_root> && <PKG> playwright test <test_dir>/<模块>` |
+| **`project.e2e_root`** | `frontend.test_dir`、`frontend.fixtures_auth`、`frontend.fixtures_session`、`login.accounts[].storage_state`、`db_verify.helper`、`.env.e2e.local`、`playwright.config.ts`、`node_modules/` | E2E 子项目根，相对 config 所在目录（项目根），默认 `.`。0.2.6 子目录布局下 config 就放在 e2e_root 里，因此填 `.`；只有 0.2.5 及以前 config 在 git 根的子目录布局才写子目录名（如 `e2e`）。**所有 playwright 命令以它为 cwd**：`cd <e2e_root> && <PKG> playwright test <test_dir>/<模块>` |
 | `frontend.root` | `frontend.vue_dirs`、`backend.repo_path` | 前端仓库根，相对项目根；前后端同仓时 `"."`；0.2.6 子目录布局下被测前端是兄弟目录，写 `"../<前端目录>"` |
 | 项目根（= config 所在目录） | `frontend.views_root`、config 文件本身 | agent 以 config 所在目录为基准 Glob/Read；0.2.6 子目录布局下 `views_root` 写 `"../<前端目录>/src/views"` |
 
@@ -46,6 +46,7 @@
 | `frontend.views_root` | string | `src/views` | 业务页面根，模块定位入口（相对项目根） |
 | `frontend.test_dir` | string | `tests/e2e` | E2E 根（**相对 e2e_root**）：`<test_dir>/<模块>/` 下放 spec、`test.plan.md`、`test.cases.md`、`linkage.map.md`；独立子目录布局填 `"."` |
 | `frontend.fixtures_auth` | string | 空 | 登录 fixture 路径（**相对 e2e_root**）；空 = 尚未创建（init 会生成） |
+| `frontend.fixtures_session` | string | 空 | 共享会话 fixture 路径（**相对 e2e_root**，1.0.0 起，如 `tests/e2e/fixtures/session.ts`）。业务 spec 从它导入 `test` / `expect`：整次运行一个浏览器进程、一角色一窗口、`pages('<ROLE>')` 切角色；空 = init 生成 `references/session-fixture-template.ts` 的副本 |
 | `backend.repo_path` | string | 空 | 后端仓库路径（相对 frontend.root）。**空 → Linkage Miner 输出 REQ-only，Generator 跳过形态 C** |
 | `backend.module_glob` | string | `**/module-*` | 后端业务模块目录 glob |
 | `backend.api_prefix` | string | 空 | REST 前缀（如 `/admin-api`）；mock route 写 `**${API_PREFIX}/xxx**` |
@@ -60,7 +61,8 @@
 | `login.tenant` | string | 空 | 多租户企业名称，**支持 `${ENV_NAME}` 引用**（如 `${E2E_TENANT}`） |
 | `login.username` | string | — | **支持 `${ENV_NAME}` 引用**，实值在 `<e2e_root>/.env.e2e.local` |
 | `login.password` | string | — | 同上，禁止明文入 config |
-| `login.storage_state` | string | `tests/e2e/.auth/storage_state.json` | 登录态落盘文件（**相对 e2e_root**） |
+| `login.storage_state` | string | `tests/e2e/.auth/storage_state.json` | 登录态落盘文件（**相对 e2e_root**）。1.0.0 起只作单账号兼容：`login.accounts` 为空时生效（init 包装成默认角色） |
+| `login.accounts` | object[] | `[]` | **多角色清单（1.0.0 起）**，init 按用户给的角色清单生成；为空 → 退化为单账号（上面的 `username` / `password` / `storage_state`）。每项：`name`（角色键，大写字母数字，也是 `.env.e2e.local` 的变量前缀 `E2E_<NAME>_*`，业务 spec 里 `pages('<NAME>')`）、`desc`、`tenant`（支持 `${ENV}`；非多租户留空）、`username` / `password`（写 `${E2E_<NAME>_USERNAME}` 这类引用，实值用户填 `.env.e2e.local`）、`storage_state`（**相对 e2e_root**，一角色一文件，如 `.auth/A.json`）。**第一个角色 = 默认角色**（`page` fixture 给的就是它的窗口）。多角色联动用例严格按用例步骤顺序切换窗口，禁止跨角色并行 |
 | `login.token_keys` | string[] | `[]` | 登录成功后 localStorage 应出现的 key（如 `["ACCESS_TOKEN","REFRESH_TOKEN"]`）；非空时 login spec 断言 storageState 含它们 |
 | `login.sso.portal_host` | string | 空 | 仅 `flow=sso`：门户域名。fixture `goto(login.url)` 后 `waitForURL` 到此域再操作 |
 | `login.sso.portal_ui_lib` | string | 空 | 仅 `flow=sso`：门户 UI 库（可能与被测前端不同）→ 决定 `error_toast` 与代理定位器策略 |
@@ -69,9 +71,14 @@
 | `login.sso.callback_action` | string | 空 | 仅 `flow=sso`：回调页要点击的元素（如 `.company` 第一张公司卡片）；空 = 无 |
 | `login.sso.error_toast` | string | 空 | 仅 `flow=sso`：门户登录失败的错误提示节点（element-ui/plus：`.el-message--error, .el-notification`）；空 = 只等 URL |
 | `login.extra` | object | `{}` | 项目额外登录步骤（滑块/验证码/预点击等），由 auth fixture 处理 |
-| `db_verify.enabled` | bool | `false` | `true` 时联动用例（形态 C）可出 DB 断言分支 |
-| `db_verify.cred_source` | string | 空 | 连接信息来源说明或 `${ENV}` 引用（如 `.env.e2e.local` 的 `E2E_DB_DSN`）。真实凭据不落任何仓库文件 |
-| `db_verify.notes` | string | 空 | 驱动/只读账号/状态列存储格式（枚举名 vs 数字码）备注 |
+| `db_verify.enabled` | bool | `true` | 1.0.0 起默认开启：联动用例（形态 C）双验证（API 断言 OR DB 直查断言，任一通过即过）；DB 不可达自动退化 API-only |
+| `db_verify.source` | string | `env` | 连接信息来源；1.0.0 只有 `env`（`.env.e2e.local`），字段保留便于扩展 |
+| `db_verify.database.test` | string | 空 | 测试库名（init 从后端 yaml 探测填入，仅作展示 / 报告） |
+| `db_verify.database.preprod` | string | 空 | 预发布库名（与测试库同主机同凭据、只换库名；没有则留空） |
+| `db_verify.default` | string | `test` | 默认目标库 `test` / `preprod`；运行期用 `.env.e2e.local` 的 `E2E_DB_DATABASE` 覆盖 |
+| `db_verify.helper` | string | `tests/e2e/fixtures/db.ts` | DB 只读助手路径（**相对 e2e_root**）；init 按 `references/db-helper-template.ts` 生成，导出 `queryRows` / `queryRow` / `dbHealthy` |
+| `db_verify.cred_source` | string | 见默认值 | 只写「凭据在哪」的指引（`.env.e2e.local` 的 `E2E_DB_URL_TEST` / `E2E_DB_URL_PREPROD` / `E2E_DB_USER` / `E2E_DB_PASS`），不放连接串本体 |
+| `db_verify.notes` | string | 空 | 驱动/只读账号/状态列存储格式（枚举名 vs 数字码）/ 哪些表是跨租户表（查询时传归属租户）等备注 |
 | `traps_extra` | string[] | `[]` | 项目专属陷阱，与 `known-traps.md` 一并粘给代理 |
 
 ## `${ENV_NAME}` 引用与 `.env.e2e.local`
@@ -85,18 +92,30 @@ project:
 frontend:
   root: ../<前端目录>
 login:
-  username: "${E2E_USERNAME}"
-  password: "${E2E_PASSWORD}"
+  accounts:
+    - { name: A, desc: 招标方, tenant: "${E2E_A_TENANT}", username: "${E2E_A_USERNAME}", password: "${E2E_A_PASSWORD}", storage_state: .auth/A.json }
+    - { name: B, desc: 投标方, tenant: "${E2E_B_TENANT}", username: "${E2E_B_USERNAME}", password: "${E2E_B_PASSWORD}", storage_state: .auth/B.json }
+db_verify:
+  enabled: true
+  default: test
 
-# e2e/.env.e2e.local（gitignore，绝不入库）
-E2E_USERNAME=zhangsan
-E2E_PASSWORD=真实密码
+# e2e/.env.e2e.local（gitignore，绝不入库；init 生成骨架，登录凭据用户填，DB 连接由 init 从后端 yaml 预填）
+E2E_A_TENANT=测试A
+E2E_A_USERNAME=zhangsan
+E2E_A_PASSWORD=真实密码
+E2E_B_TENANT=测试B
+E2E_B_USERNAME=lisi
+E2E_B_PASSWORD=真实密码
+E2E_DB_URL_TEST=jdbc:mysql://host:3306/erp_sit?useSSL=false
+E2E_DB_URL_PREPROD=jdbc:mysql://host:3306/erp_test?useSSL=false
+E2E_DB_USER=xxx
+E2E_DB_PASS=真实密码
 ```
 
 规则：
 - 生成 spec 时 `${ENV}` 必须先解析为运行期从 `process.env` 读取的写法（见 `auth-fixture-template.ts`），**解析后的明文不得写进任何落盘 spec**
-- `.env.e2e.local` 由 `/wl-e2e:init` 创建骨架；骨架里是 `KEY=`（空字符串），fixture 判空要用 `||` 不能用 `??`
-- `db_verify.cred_source` 同样只放 `${ENV}` 引用或「到哪找」的指引，不放 DSN 本体
+- `.env.e2e.local` 由 `/wl-e2e:init` 创建骨架：登录凭据是 `KEY=`（空字符串）由用户填，fixture 判空要用 `||` 不能用 `??`；DB 连接串 / 账号 / 口令由 init 从后端 yaml 预填（1.0.0，用户裁决）——**只允许存在于这个文件**，不进 config、不进 spec、不进日志、不复制到其他文件
+- `db_verify.cred_source` 只放「到哪找」的指引，不放 DSN 本体
 
 ## 修改配置
 

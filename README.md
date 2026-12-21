@@ -63,7 +63,7 @@ MCP 名字必须叫 `playwright-test`（四个 agent 的 `tools:` 按 `mcp__play
 
 - 被测环境可达（本地 dev server / 后端已起，或 `.env.e2e.local` 指向 SIT）；浏览器：init 探测本机缓存，缺失才下载（国内给镜像）
 - 多租户/有权限体系的项目：一个**测试专用低权限账号**（联动用例的 DB 分支正是为无查询权限场景设计的）
-- `db_verify.enabled: true` 时：能连测试库（直查只读断言，凭据走 `.env.e2e.local`，推荐只读账号）
+- DB 直查默认开启（1.0.0）：init 从后端 yaml 预填测试库 / 预发布库连接到 `.env.e2e.local`（推荐只读账号；本机需在数据库白名单内）
 - 需要看浏览器操作过程：`headless: false`（有头）是流水线默认约定
 
 ### 配置与版本演进
@@ -71,6 +71,7 @@ MCP 名字必须叫 `playwright-test`（四个 agent 的 `tools:` 按 `mcp__play
 - **配置三层**：会话内覆盖 > 项目 `.claude/playwright-test.config.yaml` > 插件默认（`references/config-defaults.yaml`）。字段说明见插件 `references/config-schema.md`
 - **项目专属陷阱**：写进 config 的 `traps_extra`，与插件内置 `known-traps.md` 一并生效；跑绿后沉淀回插件（提 PR + 更新 CHANGELOG）
 - **版本**：插件版本见 `plugins/wl-e2e/.claude-plugin/plugin.json`；每个版本改动记录在 `plugins/wl-e2e/CHANGELOG.md`；tag 命名 `wl-e2e-v*`
+- **1.0.0 要点**（2026-12-21）：多角色登录（`login.accounts[]`，一角色一窗口，`pages('<ROLE>')`）；整次运行一个浏览器（业务 spec 从 `fixtures/session.ts` 导入 `test`）；DB 直查默认开启（`fixtures/db.ts`，凭据只在 `.env.e2e.local`）；数据保留不清理（seed 带 `e2e{MMdd-HHmm}-` 前缀）；流水线先问「回归 / 测试」；e2e 目录可暂不入库（`.git/info/exclude`）
 
 ## 插件：wechat-publisher
 

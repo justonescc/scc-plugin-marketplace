@@ -32,7 +32,7 @@
 | **401 首响应**：axios 层收到 401 会刷新令牌并自动重发原请求，`waitForResponse` 捕到的是首个探测响应 | 等待最终重发的响应再断言 code=0；同步 predicate + 显式重等（async predicate 会挂起 worker 2×300s） |
 | `PUT update` 与 `PUT update-status` URL 前缀互相包含 | update 断言加 `!url.includes('update-status')` |
 | 反审批走 BPM：`POST /bpm/task/back`（`commonTaskBack`），不是 update-status | 按源码实际实现断言 |
-| 重复运行创建用例会积累多条同名数据 | 删除/清理用例循环删所有匹配行，断言剩余数递减 |
+| 重复运行创建用例会积累多条数据 | **不清理**（1.0.0 用户裁决：数据保留，只有删除类用例本身会删自己造的数据）。seed 统一带本次运行前缀 `e2e{MMdd-HHmm}-` 规避唯一名冲突，用例不复用历史数据；删除类用例只删自己本次建的那条 |
 | storageState 会在**每次文档加载**重新注入 localStorage；hash 路由 `goto` 不重载文档 | 登录弹回场景须 `page.reload()`；令牌过期须删文件重跑 login.spec |
 
 ## 联动/韧性批次（跨模块联动试点实测）
@@ -45,7 +45,7 @@
 | **列表 Tab 按单据 type/category 隔离**（如某类核销单不出现在另一类 Tab），UI 行操作前必须切 Tab | 共享 `switchXxxTab(page, row)` 类 helper：按行 category/type 算目标 Tab，`aria-selected` 判断已选中（重复点击不触发请求，waitForResponse 会挂），否则点击 + 等 page 请求带对应参数 |
 | 回写断言基准要从**单据明细实际选中行**取（选择弹窗排序 ≠ 探测接口排序） | 建单后 get?id 读 `sourceItems[0].no` / `targetItems[0].no` 再做 before 快照 |
 | 金额推进状态断言写死枚举会碎 | 动态断言：`after.status === (before.unChecked - amount > 0.001 ? 'PART_XXX' : 'FULL_XXX')`（枚举常量名按项目实际状态机） |
-| **反审批联动占用**：残留的已审核核销单会占用源单，导致后续「反审批放行」断言被拦截（接口 600） | 每个联动用例开头幂等清理 E2E 残留单（已审核先 API update-status 反审批释放占用，再 delete） |
+| **反审批联动占用**：已审核的核销单会占用源单，拿历史残留单做「反审批放行」断言会被拦截（接口 600） | **不清理残留**（1.0.0）；联动用例的源单一律用本次 seed 新建（带前缀），不复用历史单据——新建源单状态可控，天然无占用 |
 | 探测无配对数据时 fail 不如 skip | `test.skip(!pair, '环境无 xx 配对数据,跳过 xx 用例')` + 汇报清单 |
 
 ### vxe / EP 追加

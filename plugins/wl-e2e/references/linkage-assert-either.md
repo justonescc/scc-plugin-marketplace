@@ -68,68 +68,31 @@ async function readTenantId(page: Page): Promise<number> {
 }
 ```
 
-## 3. `queryRows` / `queryRow` — 只读单表查询（MySQL 示例）
+## 3. `queryRows` / `queryRow` — 只读单表查询
 
-连接信息来源（优先级，凭据只在运行期解析，**绝不打印进日志/错误信息**）：
+**1.0.0 起不再手写**：`/wl-e2e:init` 按 `references/db-helper-template.ts` 生成 `<e2e_root>/<db_verify.helper>`（默认 `fixtures/db.ts`），
+spec 从那里导入 `queryRows` / `queryRow` / `dbHealthy` / `closeDb`。项目内已有跑绿的 `_db.ts` 时优先复用项目内的。
 
-1. 环境变量 `E2E_DB_URL` / `E2E_DB_USER` / `E2E_DB_PASS`（jdbc:mysql://host:port/db 形式，
-   实值放 `.env.e2e.local`，对应 config `db_verify.cred_source`）
-2. 后端仓库 dev 配置文件的数据源段（config `backend.repo_path` 下）——与后端 dev profile
-   连同一个库，「配置即真相」，不在测试侧重复维护凭据
+连接信息来源（1.0.0，用户裁决）：**只认 `.env.e2e.local`**——`E2E_DB_URL_TEST` / `E2E_DB_URL_PREPROD`（jdbc:mysql://host:port/db 形式，
+测试库 / 预发布库同主机同凭据只换库名）、`E2E_DB_USER` / `E2E_DB_PASS`、`E2E_DB_DATABASE`（`test` | `preprod`，留空用 config
+`db_verify.default`）。这些值由 init 从后端 yaml 预填，**绝不打印进日志/错误信息、不复制到其他文件**；config `db_verify.enabled` 默认 `true`。
 
-安全铁律（照抄）：
+安全铁律（照抄，模板已实现）：
 
-- 表/列名走**标识符白名单**（`^[a-z0-9_]+$`），条件值全参数化，杜绝 SQL 注入面
-- **强制附加 `tenant_id = ?` 与 `deleted = 0`**（多租户 + 逻辑删除列；列名按项目实际）
+- 表/列名走**标识符白名单**（`^[A-Za-z_][A-Za-z0-9_]*$`），条件值全参数化，杜绝 SQL 注入面
+- **强制附加 `tenant_id = ?` 与 `deleted = 0`**（多租户 + 逻辑删除列）。跨租户表（进 ignore-tables、由业务代码写归属的表）查询时传**归属租户**
+  的 `tenantId`；确实要跨租户读时 `opts.skipTenant=true` 并在 `where` 里自行带归属条件，禁止裸查
 - 只读：只 SELECT，不 SELECT *（显式列清单）
-- 连接错误信息只含 host，不含密码
+- 连接错误信息只含 host，不含口令（`dbHealthy()` 的返回值已抹掉口令）
+- 状态列实存枚举名（`'AWARDED'`），不是数字码；`dateStrings: true` 让 DATE / DATETIME 以字符串返回
 
 ```ts
-const IDENT = /^[a-z0-9_]+$/
-function assertIdentifier(name: string): string {
-  if (!IDENT.test(name)) throw new Error(`非法标识符: ${name.slice(0, 32)}`)
-  return name
-}
-
-export async function queryRows(
-  table: string,
-  where: Record<string, string | number>,
-  columns: string[],
-  tenantId: number,
-  opts: { orderBy?: string; limit?: number } = {}
-): Promise<Record<string, unknown>[]> {
-  const tbl = assertIdentifier(table)
-  const cols = columns.map(assertIdentifier).join(', ')
-  const allWhere = { ...where, tenant_id: tenantId, deleted: 0 }   // 强制租户+逻辑删除过滤
-  const keys = Object.keys(allWhere).map(assertIdentifier)
-  const params = keys.map((k) => allWhere[k])
-  const sql =
-    `SELECT ${cols} FROM ${tbl} WHERE ` +
-    keys.map((k) => `${k} = ?`).join(' AND ') +
-    (opts.orderBy ? ` ORDER BY ${assertIdentifier(opts.orderBy)}` : '') +
-    (opts.limit != null ? ` LIMIT ${Math.floor(Number(opts.limit))}` : '')
-  const conn = await getConnection()   // 惰性单例;失败不缓存下次重建
-  const [rows] = await conn.execute(sql, params)
-  return rows as unknown as Record<string, unknown>[]
-}
-
-/** 单行便捷版:0 行返回 null,多行抛错(条件不够精确) */
-export async function queryRow(
-  table: string,
-  where: Record<string, string | number>,
-  columns: string[],
-  tenantId: number,
-  opts: { orderBy?: string; limit?: number } = {}
-): Promise<Record<string, unknown> | null> {
-  const rows = await queryRows(table, where, columns, tenantId, { ...opts, limit: 2 })
-  if (rows.length > 1) {
-    throw new Error(`queryRow 命中 ${rows.length} 行(条件不足): ${table} ${JSON.stringify(where)}`)
-  }
-  return rows[0] ?? null
-}
+// 签名（见 db-helper-template.ts）
+queryRows(table, where, columns, { tenantId, limit?, orderBy?, skipTenant?, skipDeleted? }): Promise<RowDataPacket[]>
+queryRow(table, where, columns, opts): Promise<RowDataPacket | null>   // 0 行 null，多行抛错（条件不够精确）
 ```
 
-依赖：`mysql2/promise`（或项目数据库对应驱动）。禁用手写 SQL 绕开 `queryRow` 类助手。
+依赖：`mysql2/promise`（init 生成的 package.json 已含）。禁用手写 SQL 绕开 `queryRow` 类助手。
 
 ## 4. before 快照 + `.catch` 退化
 

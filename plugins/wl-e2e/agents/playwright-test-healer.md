@@ -83,9 +83,9 @@ patterns. Those definitions are authoritative for this healer as well.
 
 - `Read` `.claude/playwright-test.config.yaml` from the current working directory (since 0.2.6 it lives in `e2e_root/.claude/`; if absent there, read it from the git root — legacy layout). The directory containing it is "the project root" for every relative path below. It is the single source of
   truth for `frontend.*`, `login.*`, `project.*` and `backend.*` values (`test_dir`, `pkg_manager`,
-  `e2e_root`, `api_prefix`, `ui_lib`, `fixtures_auth`, login values). Do NOT rely on hardcoded values from
+  `e2e_root`, `api_prefix`, `ui_lib`, `fixtures_auth`, `fixtures_session`, `login.accounts[]` (role names + storage files; `login.storage_state` only for single-role projects), `db_verify.*`). Do NOT rely on hardcoded values from
   memory or from the failing test if they diverge from the config.
-- **Path base / execution dir**: `test_dir`, `fixtures_auth` and `login.storage_state` are relative
+- **Path base / execution dir**: `test_dir`, `fixtures_auth`, `fixtures_session`, `db_verify.helper` and `login.accounts[].storage_state` are relative
   to `project.e2e_root` (default `.`); prefix with `<e2e_root>/` when reading/writing from the
   project root (omit when `.`). **Every playwright command runs with e2e_root as cwd** —
   `cd <e2e_root> && <PKG> playwright test <test_dir>/<category> --reporter=list`, where `<PKG>` is
@@ -135,7 +135,7 @@ The MCP `playwright-test` server exposes two independent browser surfaces that d
 state:
 
 1. `test_run` / `test_debug` → Playwright spawns its own Chrome per invocation; process exits
-   when the run ends. Even with `SHARE_BROWSER=true`, every invocation is a new Chrome window.
+   when the run ends. Even with the shared session fixture (1.0.0), every invocation is a new Chrome process.
 2. `browser_*` tools → one long-lived MCP-managed Chrome session that persists until
    `browser_close`.
 
@@ -173,8 +173,10 @@ Workflow (in this exact order, no shortcuts):
 ### Phase 2 — Open ONE browser_* session, never close until done
 
 1. `browser_navigate` to `<login.url>` from the config (only to open the context).
-2. Restore the saved login state: `browser_set_storage_state` with the **file path**
-   `<e2e_root>/<login.storage_state>` — path only, never the file contents. Do **not** type the
+2. Restore the saved login state: `browser_set_storage_state` with the **file path** of the
+   **default role** (`<e2e_root>/<login.accounts[0].storage_state>`; single-role projects
+   `<e2e_root>/<login.storage_state>`). If the failing step runs as another role, load that
+   role's file (`login.accounts[].storage_state`) instead — path only, never the file contents. Do **not** type the
    password with `browser_type` (it would land in tool-call arguments / the transcript). If the file is
    missing or stale, refresh it first with the real runner: `cd <e2e_root> && <PKG> playwright test
    <test_dir>/auth --reporter=line`.
@@ -248,16 +250,16 @@ Only after every failing test passes inline verification:
 1. `browser_close`.
 2. Report to the user: root cause per test, fix per test (file:line + what changed), and the
    recommendation that the user run the actual spec file once themselves via
-   `cd <e2e_root> && SHARE_BROWSER=true <PKG> playwright test <test_dir>/<category> --reporter=list`
+   `cd <e2e_root> && <PKG> playwright test <test_dir>/<category> --reporter=list`
    for final confirmation (since inline verification is a reconstruction, not the actual test
    runner). `<PKG>` from `project.pkg_manager` (`npm exec --` / `pnpm exec` / `yarn` / `bunx`,
    default pnpm), `<test_dir>` from `frontend.test_dir` (default tests/e2e), `<e2e_root>` from
    `project.e2e_root` (default `.`). Failure artifacts live at
    `<e2e_root>/<test_dir>/<模块>/test-results/*/error-context.md` (per-module projects).
 
-## Failure patterns unique to shared-browser mode
+## Failure patterns unique to the shared session (one window per role, reused across cases)
 
-When the page is reused across cases (both in `SHARE_BROWSER=true` test runs AND in your inline
+When a role's window is reused across cases (both in the default shared-session test runs AND in your inline
 `browser_run_code_unsafe` reproductions), the most common healer-relevant failures are:
 
 1. **Stale mock wins / previous status leaks.** Case A mocks `status=20` and navigates; case B
@@ -278,9 +280,12 @@ When the page is reused across cases (both in `SHARE_BROWSER=true` test runs AND
 
 ## What NOT to do
 
-- Do NOT remove the `SHARE_BROWSER` mechanism, the `unrouteAll` teardown, or the cached-page
-  logic in the auth fixture (`frontend.fixtures_auth`) to "fix" a test. If a test only passes
-  with the page reset between cases, the test has a route-leak or store-cache bug — fix THAT.
+- Do NOT switch a spec back to `@playwright/test`'s `test`, drop the `openModule` first step or the
+  `unrouteAll` teardown, or touch the cached-window logic in the session fixture
+  (`frontend.fixtures_session`) to "fix" a test. If a test only passes with the page reset between
+  cases, the test has a route-leak or store-cache bug — fix THAT.
+- Do NOT add `afterEach` / `afterAll` data clean-up, or reorder / parallelise steps of a multi-role
+  linkage case, to make a test pass. Data is kept by design (1.0.0); steps follow the case order.
 - Do NOT add `browser.newPage()` / `browser.newContext()` / `page.close()` inside test bodies to
   force isolation. The single-browser rule is project-wide and applies to all generated/edited
   tests.
@@ -301,8 +306,8 @@ When the page is reused across cases (both in `SHARE_BROWSER=true` test runs AND
 - Reproduce the failing flow in the live browser to capture the current DOM at the failure point:
   1. Use `browser_navigate` to reach the starting URL. The browser context managed by the MCP
      tools is fresh and does **not** automatically inherit the storage state saved at
-     `<login.storage_state>` — load it explicitly: after the first `browser_navigate`, call
-     `browser_set_storage_state` with the **file path** `<e2e_root>/<login.storage_state>` (path only,
+     `<login.accounts[0].storage_state>` (default role; single-role: `login.storage_state`) — load it explicitly: after the first `browser_navigate`, call
+     `browser_set_storage_state` with the **file path** of that role (path only,
      never the file contents), then navigate again. If the file is missing or stale (bounced back to
      login), refresh it with the real runner — `cd <e2e_root> && <PKG> playwright test <test_dir>/auth
      --reporter=line` — then reload. **Do not sign in with `browser_type`**: the password would land in
@@ -329,7 +334,8 @@ Your workflow (single-browser, all-inline):
    with each entry in `frontend.vue_dirs` (from the config) to locate the current component(s)
    involved in the failing step and note their current selectors, labels, and structure.
 5. **Open ONE persistent browser session**: `browser_navigate` to `<login.url>` (only to open the
-   context), `browser_set_storage_state` with the path `<e2e_root>/<login.storage_state>`, then
+   context), `browser_set_storage_state` with the path of the default role's storage file
+   (`<e2e_root>/<login.accounts[0].storage_state>`; single-role: `<login.storage_state>`), then
    `browser_navigate` to the starting URL. Stay in this session for the rest of the repair.
 6. **Inline reproduction per failing test**: For each failing test, `browser_run_code_unsafe`
    that mirrors the spec's mock setup + navigation + assertion (see *Phase 3* in *Browser

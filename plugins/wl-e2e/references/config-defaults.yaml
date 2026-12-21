@@ -48,6 +48,9 @@ frontend:
                         # e2e_root 为独立子目录时通常填 "."（模块目录直接在 e2e_root 下，不再套一层）
   fixtures_auth: ""     # 登录 fixture 路径（相对 e2e_root，如 tests/e2e/fixtures/auth.ts）；
                         # 空 → init 生成 references/auth-fixture-template.ts 的副本
+  fixtures_session: ""  # 共享会话 fixture 路径（相对 e2e_root，如 tests/e2e/fixtures/session.ts，1.0.0 起）；
+                        # 业务 spec 从这里导入 test/expect：整次运行一个浏览器、一角色一窗口、pages('<ROLE>') 切角色；
+                        # 空 → init 生成 references/session-fixture-template.ts 的副本
 
 # ---- 后端（没有后端仓库可整节留空 → Linkage Miner 输出 REQ-only） ----
 backend:
@@ -75,9 +78,29 @@ login:
     password: 'input[type="password"]'
   submit_button: 'button[type="submit"]'
   tenant: ""            # 多租户企业名称，可写 ${E2E_TENANT}；非多租户留空；sso 门户无租户输入框时留空
+  # ---- 单账号（兼容字段）----
+  # 1.0.0 起 login.accounts[] 为准；accounts 为空时退化为这一套（init 会把它包装成一个默认角色 DEFAULT）
   username: "${E2E_USERNAME}"   # 实际值在 e2e_root/.env.e2e.local
   password: "${E2E_PASSWORD}"   # 实际值在 e2e_root/.env.e2e.local
   storage_state: tests/e2e/.auth/storage_state.json  # 登录态落盘文件（相对 e2e_root；确保所在目录已 gitignore）
+  # ---- 多角色（1.0.0 起，init 按用户给的角色清单生成；自己填凭据）----
+  # 每项：name（角色键，大写字母数字，也是 .env.e2e.local 变量前缀 E2E_<NAME>_*）、desc、tenant、username、password、
+  # storage_state（相对 e2e_root，一个角色一个文件）。凭据值写 ${E2E_<NAME>_USERNAME} 这类引用，实值由用户填 .env.e2e.local。
+  # 第一个角色 = fixtures/session.ts 的默认角色（`page` fixture 给的就是它的窗口）。
+  # 联动用例按角色切换窗口：`await pages('B')`；顺序严格按用例步骤，禁止跨角色并行。
+  accounts: []
+  #  - name: A
+  #    desc: 招标方
+  #    tenant: "${E2E_A_TENANT}"
+  #    username: "${E2E_A_USERNAME}"
+  #    password: "${E2E_A_PASSWORD}"
+  #    storage_state: .auth/A.json
+  #  - name: B
+  #    desc: 投标方
+  #    tenant: "${E2E_B_TENANT}"
+  #    username: "${E2E_B_USERNAME}"
+  #    password: "${E2E_B_PASSWORD}"
+  #    storage_state: .auth/B.json
   token_keys: []        # 登录成功后 localStorage 里应出现的 token key（如 ["ACCESS_TOKEN"]）；
                         # 非空时 login spec 断言 storageState 含这些 key；空 → 只断言 isLoginComplete
   sso:                  # 仅 flow=sso 时填（init 探测门户源码 / env 后填入；flow=local 留空）
@@ -89,12 +112,20 @@ login:
     error_toast: ""     # 门户登录失败的错误提示节点（element-*: '.el-message--error, .el-notification'）；空 = 只等 URL
   extra: {}             # 项目额外步骤，如：{ slider_captcha: true, pre_click: 'xxx' }
 
-# ---- DB 直查验证（可选；不可用则纯 API 验证） ----
+# ---- DB 直查验证（1.0.0 起默认开启；连接信息在 .env.e2e.local，由 init 从后端 yaml 预填）----
+# 联动用例（形态 C）双验证：API 断言 OR DB 直查断言，任一通过即过。DB 不可达时自动退化为 API-only。
+# .env.e2e.local 里的变量（init 生成骨架并预填，用户核对）：E2E_DB_URL_TEST / E2E_DB_URL_PREPROD / E2E_DB_USER / E2E_DB_PASS /
+# E2E_DB_DATABASE（test | preprod，留空用下面的 default）。凭据不进 config、不进 spec、不进日志。
 db_verify:
-  enabled: false        # true 时联动用例可出 DB 分支（API OR DB 任一过即过）
-  cred_source: ""       # DB 连接信息来源说明（如「后端 application-dev.yaml 的本地 datasource」；
-                        # 或 ${ENV} 引用指向 .env.e2e.local 的 DB_DSN 类变量）。不落真实凭据
-  notes: ""             # 备注：驱动、只读账号建议、状态列存储格式（枚举名 vs 数字码）等
+  enabled: true
+  source: env          # env（1.0.0 唯一方式：.env.e2e.local）；保留字段便于以后扩展
+  database:
+    test: ""           # 测试库名（init 从后端 yaml 探测填入，如 tiejiantou_erp_sit）
+    preprod: ""        # 预发布库名（与测试库同主机同凭据、只换库名；没有则留空，init 让 E2E_DB_URL_PREPROD 与测试库相同）
+  default: test        # test | preprod：默认目标库；运行期可用 E2E_DB_DATABASE 覆盖
+  helper: tests/e2e/fixtures/db.ts   # init 按 references/db-helper-template.ts 生成（相对 e2e_root）
+  cred_source: "e2e_root/.env.e2e.local（init 从后端 application-<profile>.yaml 的 spring.datasource.dynamic.datasource.* 预填；不落其他文件）"
+  notes: ""            # 备注：驱动、只读账号建议、状态列存储格式（枚举名 vs 数字码）、哪些表是跨租户表（查时要传归属租户）
 
 # ---- 项目专属陷阱 ----
 traps_extra: []         # 项目踩到的新陷阱（字符串数组），与插件 known-traps.md 一并粘给生成/修复代理

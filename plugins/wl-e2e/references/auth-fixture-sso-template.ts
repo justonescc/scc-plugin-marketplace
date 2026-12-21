@@ -70,6 +70,8 @@ export interface LoginOptions {
   password?: string
   /** 登录成功后是否保存 storageState */
   saveState?: boolean
+  /** 登录态落盘路径；默认 config 的 login.storage_state。多角色项目由 login spec 为每个角色指定自己的文件（如 .auth/A.json） */
+  storagePath?: string
   /** 额外登录步骤最大尝试次数（滑块/验证码识别失败自动重试） */
   maxRetries?: number
 }
@@ -128,6 +130,7 @@ export async function login(page: Page, opts: LoginOptions = {}): Promise<void> 
     username = process.env.E2E_USERNAME || (() => { throw new Error('缺少 E2E_USERNAME（检查 e2e_root 下 .env.e2e.local）') })(),
     password = process.env.E2E_PASSWORD || (() => { throw new Error('缺少 E2E_PASSWORD（检查 e2e_root 下 .env.e2e.local）') })(),
     saveState = true,
+    storagePath = STORAGE_STATE_PATH,
     maxRetries = 5
   } = opts
 
@@ -177,8 +180,8 @@ export async function login(page: Page, opts: LoginOptions = {}): Promise<void> 
 
   // 7. 被测前端的 token 在回调完成后才写入 storageState，必须在 handleCallbackPage 之后落盘
   if (saveState) {
-    await fs.mkdir(path.dirname(STORAGE_STATE_PATH), { recursive: true })
-    await page.context().storageState({ path: STORAGE_STATE_PATH })
+    await fs.mkdir(path.dirname(storagePath), { recursive: true })
+    await page.context().storageState({ path: storagePath })
   }
 }
 

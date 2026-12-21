@@ -26,7 +26,8 @@ You will:
 2. **Reference Frontend Code**
    - First `Read` `.claude/playwright-test.config.yaml` from the current working directory (since 0.2.6 it lives in `e2e_root/.claude/`; if absent there, read it from the git root — legacy layout; the directory containing it is "the project root"); it is the single source
      of truth for `frontend.*`, `login.*` and `project.e2e_root`. Do NOT hardcode paths from memory.
-     **Path base**: `frontend.test_dir` / `frontend.fixtures_auth` / `login.storage_state` are
+     **Path base**: `frontend.test_dir` / `frontend.fixtures_auth` / `frontend.fixtures_session` /
+     `login.accounts[].storage_state` (or `login.storage_state` for single-role projects) are
      relative to `project.e2e_root`; from the project root, prefix them with `<e2e_root>/`
      (omit when `e2e_root` is `.`; also omit `test_dir` when it is `.`).
    - **Phase 0 asset (required input)**: if `<e2e_root>/<test_dir>/<模块>/linkage.map.md` exists (`frontend.test_dir`,
@@ -198,9 +199,10 @@ For every test case (and especially for Complete Create Test Cases), the planner
    read the file's contents into the transcript, and **never type the password with `browser_type`**
    (credentials must not appear in tool-call arguments). If the storage state file is missing or stale
    (page bounces back to login), stop and ask the main session to refresh it by re-running the auth spec
-   (`cd <e2e_root> && <PKG> playwright test <test_dir>/auth`); the project's auth fixture
-   (`frontend.fixtures_auth`, default `<e2e_root>/<test_dir>/fixtures/auth.ts`) runs in the real test
-   runner, not in the MCP browser.
+   (`cd <e2e_root> && <PKG> playwright test <test_dir>/auth`); the project's login spec + session
+   fixture (`frontend.fixtures_session`, default `<e2e_root>/<test_dir>/fixtures/session.ts`; one
+   storage file per role, `login.accounts[].storage_state`) run in the real test runner, not in
+   the MCP browser. In the MCP browser load the **default role's** storage file.
 2. **Trigger the flow under test**: click the "新增" / "Add" button, open the dialog, navigate to the form, etc.
 3. **For Create/Update flows — record every field**:
    - Open the form fully (do not stop at "I see a dialog").
@@ -266,7 +268,13 @@ before any "Prerequisites" or "Steps"):
 **Mock required**: YES / NO
   - If YES, enumerate every endpoint to mock, including auxiliary endpoints (dictionaries,
     dropdown sources, search endpoints) that the case path actually exercises
-**Data dependencies**: <seed data or prerequisites the case needs at start; "fresh state" if none>
+**Data dependencies**: <seed data the case creates for itself with the run prefix `e2e{MMdd-HHmm}-`
+  (kept after the run — **no cleanup**, user ruling 1.0.0; never reference historical records) or
+  prerequisites it needs at start; "fresh state" if none. Delete-type cases delete only what they created.>
+**Role per step** (multi-role projects, `login.accounts` has >1 entry): tag every step with the
+  role that performs it, e.g. `[A] Click 发布` / `[B] 点「去投标」`; for cross-role linkage cases the
+  steps are **strictly in business order** (A publishes the batch → B bids → A approves) — never
+  reorder or parallelise them; the Generator turns the tags into `pages('<ROLE>')`.
 **Difficulty**: low | medium | high
   - low: single page, no mocks, stable selectors
   - medium: needs 1–2 mocks or multi-step form, stable schema
@@ -410,7 +418,7 @@ In all other cases, prefer incremental re-recording.
 - Write steps that are specific enough for any tester to follow
 - Every step must contain three parts: **Action** (what the user does) + **Expected** (what should happen) + **Assert** (how to verify)
 - Include negative testing scenarios
-- Ensure scenarios are independent and can be run in any order
+- Ensure scenarios are independent of **historical data** (each seeds its own with the run prefix); cases run one at a time (workers=1). Inside a multi-role linkage case the steps are strictly ordered by role and must NOT be reordered or parallelised
 - If a step's assertion fails, the entire test case is marked as failed and subsequent steps are not executed
 - All rules above must be written in English for consistency
 

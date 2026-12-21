@@ -2,7 +2,34 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
-## [0.2.6] — 2026-12-18
+## [1.0.0] — 2026-12-21
+
+来源：铁建投招投标模块（双租户 + 跨租户联动 + DB 双验证）接入前，用户按实际测试需求对插件做的五项裁决。都是不兼容的配置 / 行为变更，所以升 MAJOR。
+
+### 变更
+
+- **多角色登录（`login.accounts[]`）**：init 问「角色清单」后逐角色生成 `name / desc / tenant / username / password / storage_state`，凭据值写 `${E2E_<NAME>_USERNAME}` 类引用、实值用户填 `.env.e2e.local`（每角色一组 `E2E_<NAME>_TENANT / USERNAME / PASSWORD`）。`auth/login.spec.ts` 按角色循环登录、各落一份 `.auth/<ROLE>.json`；`login()` 增加 `storagePath` 参数（两套 fixture 模板同步）。单角色项目 `accounts` 留空即退化为原来的单账号字段。
+- **整次运行一个浏览器、一角色一窗口（新增 `references/session-fixture-template.ts` → `fixtures/session.ts`）**：worker 级 `pages('<ROLE>')` fixture 在同一个 browser 里按角色各开一个 context + page，首次用到时创建、之后全程复用；默认 `page` = 第一个角色；`openModule(page, route)` 先 about:blank 再进路由（storageState 重新注入、SPA store 重建）；`E2E_SHARE_BROWSER=0` 退回每用例新开。**修了一个一直存在的缺口**：生成器 / 修复器文档早就要求 `SHARE_BROWSER` / `authenticatedPage`，但插件自带的 fixture 模板从没实现过，业务 spec 拿到的是 Playwright 内置「每用例新 context」的 page——有头模式每条用例弹一个新窗口。`playwright.config.ts` 模板不再全局注入 storageState；新增 config `frontend.fixtures_session`。
+- **多角色联动严格按用例步骤顺序**：计划器每条步骤标角色 `[A]` / `[B]`，联动用例步骤按业务先后排、不得重排或跨角色 `Promise.all`；生成器把标签落成 `pages('<ROLE>')`，一条联动用例 = 一个 test 内的有序步骤。`workers: 1` 不变。
+- **DB 直查默认开启，连接信息 init 预填**：`db_verify.enabled` 默认 `true`；init Step 1 B11 只读探测后端 yaml 的 `spring.datasource.dynamic.datasource.*`（输出打码），Step 3 把测试库 url / 预发布库 url（同主机同凭据换库名）/ 账号 / 口令写进 `<e2e_root>/.env.e2e.local`（`E2E_DB_URL_TEST` / `E2E_DB_URL_PREPROD` / `E2E_DB_USER` / `E2E_DB_PASS` / `E2E_DB_DATABASE`），**不进 config / spec / 日志、不改前后端任何文件**。新增 `references/db-helper-template.ts`（`fixtures/db.ts`：jdbc url 解析、`queryRow(s)` 强制 tenant_id + deleted 过滤、标识符白名单、`dbHealthy()` 抹口令）与 `references/db-spec-template.ts`（`auth/db.spec.ts` 连通冒烟，不开浏览器）；config 新增 `db_verify.source / database.{test,preprod} / default / helper`，`cred_source` 退化为指引；package.json 模板加 `mysql2`；Pre-flight 新增 DB 连通检查，不通不中止、退化 API-only。
+- **数据保留不清理**：生成器规则 5「自建自清 + 幂等清理」改为「自建不清」；计划器数据依赖去掉「谁清理」；`known-traps.md` 两条残留清理的处理改为「用本次 seed 新建前置」；seed 统一前缀 `e2e{MMdd-HHmm}-` 规避唯一名冲突。
+- **流水线先问「回归 / 测试」**：原三模式（跑现有不修 / 跑现有 + Heal / 生成新测试）改为两模式——回归 = 跑已有用例出红绿报告，有失败再问是否修；测试 = 没用例的走 Plan → Generate → Run → Heal，有用例的执行并回写 `test.cases.md` 执行状态、落盘 `<test_dir>/<模块>/test.report.md`；支持按用例编号清单执行。
+- **e2e 目录可暂不入库**：init 问「是否入库」，选否则把 `<e2e_root>/` 写进 git 根 `.git/info/exclude`（本地忽略，不改仓库 `.gitignore`）。
+- 其余：`config-schema.md` / `config-defaults.yaml` / `env-local-template.env` / `login-spec-template.ts` / `linkage-assert-either.md` 同步；修复器凭据 / fixture 路径说明同步；Common Mistakes 新增 5 条。
+
+### 迁移（已有项目）
+
+1. `/wl-e2e:init` 重跑一次（不覆盖已存在文件）：补 `fixtures/session.ts` / `fixtures/db.ts` / `auth/db.spec.ts`、`package.json` 加 `mysql2`、`.env.e2e.local` 补角色块与 DB 段。
+2. `playwright.config.ts` 按新模板重生成（去掉全局 `storageState` 注入）。
+3. 业务 spec 的 `import { test, expect } from '@playwright/test'` 改为 `from '<relative>/fixtures/session'`，每条用例开头加 `openModule(page, 路由)`；删掉 afterEach / afterAll 清理。
+4. `auth/login.spec.ts` 按新模板重生成（按角色循环），config `login.accounts[]` 填角色。
+
+### 已验证
+
+- 临时工程装 `@playwright/test@1.60.0` + `mysql2@3`，把 7 个 TS 模板（session / db / db-spec / login-spec / auth local / auth sso / playwright.config）的占位符替换后 `tsc --noEmit` **零错误**；期间修掉两处真实类型问题：worker 级 fixture 必须放在 `extend` 的第二个类型参数 `W` 里（否则报 `'"worker"' is not assignable to '"test"'`）、`[fn, { scope }]` 元组必须内联在 `base.extend` 里。
+- 一条 `import { test, expect, openModule } from '../fixtures/session'` 并使用 `page` / `pages('B')` 的业务 spec 通过类型检查；`playwright test --list` 按角色列出 `login.spec`（A / B 各一条）、`db.spec` 与示例 spec（模块即 project）。
+- `config-defaults.yaml` 可被 YAML 解析器解析（`login.accounts` / `db_verify.enabled: true` / `fixtures_session` 就位）；`plugin.json` / `marketplace.json` 可解析；全仓无残留旧名称（`SHARE_BROWSER=true` / `authenticatedPage` / `authedPage` / `E2E_DB_DSN` / `谁清理` / `自建自清` / `跑现有（不修）`）。
+- 真实项目（铁建投）init + 冒烟待用户从 `e2e/` 启动会话后执行。
 
 来源：0.2.5 把 `.mcp.json` 收进 e2e_root 后，weiyuntong 子目录布局的 git 根仍留着一个 E2E 文件——`.claude/playwright-test.config.yaml`。用户要求 config 也收进 `e2e/`，让 `e2e/` 完全自治、根目录不留任何 E2E 文件。config-schema 原本就把 `e2e_root` / `frontend.root` 定义为「相对 config 所在项目根」，所以本次是把这条定义正式化（**config 所在目录 = 项目根 = 所有相对路径的基准**）并把文件位置改为跟 e2e_root 走，不是改语义。
 

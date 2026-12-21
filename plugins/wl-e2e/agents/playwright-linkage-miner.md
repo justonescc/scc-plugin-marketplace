@@ -76,6 +76,9 @@ the planner and generator consume to cover 关联需求. The file has two halves
 
 **DB 验证列填写法(双验证规则,用户裁决)**:
 
+- 1.0.0 起 `db_verify.enabled` 默认 true——DB 列**必填**;跨租户表(进 ignore-tables、由业务代码写
+  归属的表,如招标方/投标方共用的单据表)在 DB 列注明「查时传归属租户的 tenant_id」(表归属哪一方
+  从 ServiceImpl 的 setTenantId 读)。
 - 定位到跨模块回写调用后,**跟进对方 ServiceImpl 的 update 语句确认回写列**(lambdaUpdate 的
   `.set(::getXxx, ...)`)——严禁臆造列名;再从对方 DO 类 `@TableName` 注解反查表名(表名/列名
   与 Java 字段的映射:列名=字段驼峰转下划线,如 checkedAmount → checked_amount)。
