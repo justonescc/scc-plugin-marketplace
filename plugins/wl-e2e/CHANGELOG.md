@@ -2,6 +2,17 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
+## [1.1.1] — 2026-12-21（同日追加规则，用户裁决）
+
+> 以下为 1.1.1 发布后同日追加的强制规则，已写入 `skills/e2e-test-pipeline/SKILL.md`（Phase 1 章节与 Common Mistakes / Red Flags），并同步到项目 config `rules_extra` 与用户长期记忆；未升版本号（沿用当前安装）。
+
+### 追加规则（铁建投招投标 E2E 实践）
+
+- **R1 用例清单同步产出 Excel**：Phase 1 生成 `test.plan.md` 时必须同步产出 `test.cases.yunxiao.xlsx`——这是 e2e 内置功能，不是可选动作。旧 `test.cases.xlsx` 已废弃、不再生成。
+- **R4 云效模板内置到规则**：模板不再引用外部样例文件名，直接固化在规则里。表头固定 12 列：`用例编号|标题|目录|负责人|前置条件|步骤描述|预期结果|关联需求|优先级|类型|标签|是否通过`。格式：编号与清单一致；标题简洁、不强制以「测试」结尾；目录与系统菜单一致、半角 `|` 分隔；负责人默认 `scc`；前置 `1.` `2.` 编号且多租户写明租户+菜单+前置场景；步骤/预期 `【n】` 一一对应；关联需求/优先级/类型留空；标签迭代标识；是否通过同步执行状态。
+- **扫描即询问（测试/回归两模式）**：凡扫描到差异、缺口或冲突（PRD 范围、凭据格式、accounts 为空、环境/DB 不可用等），必须先 AskUserQuestion 回问，不得自行假设或静默降级。
+- **跨租户执行前确认账号与角色**：每次执行前必须问清本次用哪些账号、各自扮演什么角色、对应角色名/storageState，不得沿用上次分配或自行假定；确认后再核对 accounts 与 env、重跑 auth、执行。
+
 ## [1.1.1] — 2026-12-21
 
 来源：铁建投项目 1.1.0 init 后冒烟挂 `page.goto: Download is starting`——init 的 B12 扫描把 OSS 桶直连域名当作 Web 入口写进 fixture 的硬编码兜底（`|| '<login.url>'` / `|| '<base_url>'`），而桶对 index.html 设了 `Content-Disposition: attachment` 强制下载。用户裁决：**Web 地址唯一来源是 `.env.e2e.local`，扫描值只作候选、可能不准，不写进代码兜底**。
