@@ -71,7 +71,7 @@ MCP 名字必须叫 `playwright-test`（四个 agent 的 `tools:` 按 `mcp__play
 - **配置三层**：会话内覆盖 > 项目 `.claude/playwright-test.config.yaml` > 插件默认（`references/config-defaults.yaml`）。字段说明见插件 `references/config-schema.md`
 - **项目专属陷阱**：写进 config 的 `traps_extra`，与插件内置 `known-traps.md` 一并生效；跑绿后沉淀回插件（提 PR + 更新 CHANGELOG）
 - **版本**：插件版本见 `plugins/wl-e2e/.claude-plugin/plugin.json`；每个版本改动记录在 `plugins/wl-e2e/CHANGELOG.md`；tag 命名 `wl-e2e-v*`
-- **1.0.0 要点**（2026-12-21）：多角色登录（`login.accounts[]`，一角色一窗口，`pages('<ROLE>')`）；整次运行一个浏览器（业务 spec 从 `fixtures/session.ts` 导入 `test`）；DB 直查默认开启（`fixtures/db.ts`，凭据只在 `.env.e2e.local`）；数据保留不清理（seed 带 `e2e{MMdd-HHmm}-` 前缀）；流水线先问「回归 / 测试」；e2e 目录可暂不入库（`.git/info/exclude`）
+- **1.0.x 要点**（2026-12-21）：多角色登录（`login.accounts[]`，运行期由 `fixtures/roles.ts` 读 config，一角色一窗口，`pages('<ROLE>')`；init 默认单角色、加角色不用重跑 init）；整次运行一个浏览器（业务 spec 从 `fixtures/session.ts` 导入 `test`）；DB 直查默认开启（`fixtures/db.ts`，凭据只在 `.env.e2e.local`）；数据保留不清理（seed 带 `e2e{MMdd-HHmm}-` 前缀）；流水线先问「回归 / 测试」；init 固定 `e2e/` 独立子目录、只问目标环境（扫项目代码给选项，默认测试环境）与 DB 库；e2e 目录可暂不入库（`.git/info/exclude`）
 
 ## 插件：wechat-publisher
 

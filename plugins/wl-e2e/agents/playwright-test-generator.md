@@ -101,10 +101,12 @@ only). Generated test code MUST be written against this fixture.
    `import { test, expect, openModule } from '<relative>/fixtures/session'` (path from
    `frontend.fixtures_session`). Importing from `@playwright/test` gives the built-in per-test
    context → a new window per case, defeating the single-browser guarantee.
-2. **Default `page` = the first role** (`DEFAULT_ROLE`, e.g. the 招标方 A). Any other role is
-   reached with `const pageB = await pages('B')` (role names come from `login.accounts[].name`).
-   Same browser, separate window per role; `apiAs('<ROLE>')` gives a cookie-carrying API context
-   (token-in-localStorage projects keep using the in-page `fetchWithAuth` helper on that role's page).
+2. **Default `page` = the first role** (`DEFAULT_ROLE`, e.g. the 招标方 A; `DEFAULT` when the
+   config list is empty). Any other role is reached with `const pageB = await pages('B')` — role
+   names come from `login.accounts[].name`, resolved at runtime by `fixtures/roles.ts` (the
+   session fixture does not hardcode them). Same browser, separate window per role;
+   `apiAs('<ROLE>')` gives a cookie-carrying API context (token-in-localStorage projects keep
+   using the in-page `fetchWithAuth` helper on that role's page).
 3. **Multi-role linkage cases: strictly follow the test case step order.** Steps run one after
    another, switching windows with `pages('<ROLE>')` exactly where the case says `[A]` / `[B]`.
    NEVER `Promise.all` steps of different roles and never reorder them — the roles have hard
@@ -227,7 +229,7 @@ Three files come from the plugin and are already in the project after `/wl-e2e:i
 
 | File (config field) | Plugin template | Exposes |
 |---|---|---|
-| `frontend.fixtures_session` (default `<test_dir>/fixtures/session.ts`) | `references/session-fixture-template.ts` | `test`, `expect`, `openModule(page, route)`, `pages('<ROLE>')` fixture, `apiAs('<ROLE>')`, `ROLES`, `DEFAULT_ROLE`, `SHARE_BROWSER` |
+| `frontend.fixtures_session` (default `<test_dir>/fixtures/session.ts`) | `references/session-fixture-template.ts` | `test`, `expect`, `openModule(page, route)`, `pages('<ROLE>')` fixture, `apiAs('<ROLE>')`, `ROLES`, `DEFAULT_ROLE`, `SHARE_BROWSER` — roles resolved at runtime from `fixtures/roles.ts` (`references/roles-template.ts`, reads config `login.accounts[]`; empty → single `DEFAULT`) |
 | `frontend.fixtures_auth` (default `<test_dir>/fixtures/auth.ts`) | `references/auth-fixture-template.ts` (local) / `auth-fixture-sso-template.ts` (sso) | `login(page, { tenant, username, password, storagePath })`, `isLoginComplete`, `TOKEN_KEYS` — only used by `auth/login.spec.ts` |
 | `db_verify.helper` (default `<test_dir>/fixtures/db.ts`) | `references/db-helper-template.ts` | `queryRows`, `queryRow`, `dbHealthy`, `closeDb` — credentials from `.env.e2e.local` only |
 

@@ -83,24 +83,13 @@ login:
   username: "${E2E_USERNAME}"   # 实际值在 e2e_root/.env.e2e.local
   password: "${E2E_PASSWORD}"   # 实际值在 e2e_root/.env.e2e.local
   storage_state: tests/e2e/.auth/storage_state.json  # 登录态落盘文件（相对 e2e_root；确保所在目录已 gitignore）
-  # ---- 多角色（1.0.0 起，init 按用户给的角色清单生成；自己填凭据）----
-  # 每项：name（角色键，大写字母数字，也是 .env.e2e.local 变量前缀 E2E_<NAME>_*）、desc、tenant、username、password、
-  # storage_state（相对 e2e_root，一个角色一个文件）。凭据值写 ${E2E_<NAME>_USERNAME} 这类引用，实值由用户填 .env.e2e.local。
-  # 第一个角色 = fixtures/session.ts 的默认角色（`page` fixture 给的就是它的窗口）。
+  # ---- 多角色（1.0.0 起；1.0.1 起 init 不问、默认留空 = 单角色 DEFAULT，由用户后续手动维护）----
+  # 每项：name（角色键，大写字母数字下划线，也是 .env.e2e.local 变量前缀 E2E_<NAME>_*）、desc、tenant（可 ${ENV} 或字面量，无则不写）、
+  # username / password（${E2E_<NAME>_USERNAME} 这类引用，实值用户填 .env.e2e.local）、storage_state（相对 e2e_root，一角色一文件）。
+  # 第一项 = 默认角色（fixtures/session.ts 的 `page` 给它的窗口）；非空后上面的单账号字段不再生效，原账号也要写进 accounts。
+  # 运行期由 fixtures/roles.ts 读取：加角色 = 改这里 + .env.e2e.local 加值 + 重跑 npm run e2e -- auth，不用重跑 init。
   # 联动用例按角色切换窗口：`await pages('B')`；顺序严格按用例步骤，禁止跨角色并行。
   accounts: []
-  #  - name: A
-  #    desc: 招标方
-  #    tenant: "${E2E_A_TENANT}"
-  #    username: "${E2E_A_USERNAME}"
-  #    password: "${E2E_A_PASSWORD}"
-  #    storage_state: .auth/A.json
-  #  - name: B
-  #    desc: 投标方
-  #    tenant: "${E2E_B_TENANT}"
-  #    username: "${E2E_B_USERNAME}"
-  #    password: "${E2E_B_PASSWORD}"
-  #    storage_state: .auth/B.json
   token_keys: []        # 登录成功后 localStorage 里应出现的 token key（如 ["ACCESS_TOKEN"]）；
                         # 非空时 login spec 断言 storageState 含这些 key；空 → 只断言 isLoginComplete
   sso:                  # 仅 flow=sso 时填（init 探测门户源码 / env 后填入；flow=local 留空）

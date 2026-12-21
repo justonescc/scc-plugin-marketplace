@@ -26,6 +26,7 @@
 import { request, test as base, expect as baseExpect, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
+import { loadRoles } from './roles'
 
 /* ---------- 路径基准：e2e_root（按本文件位置向上，不受启动 cwd 影响） ---------- */
 
@@ -51,25 +52,23 @@ function loadLocalEnv(file = LOCAL_ENV_FILE): void {
 }
 loadLocalEnv()
 
-/* ---------- 角色清单（config: login.accounts[]，init 替换） ---------- */
+/* ---------- 角色清单（运行期从 config 读取，1.0.1：加角色不用重跑 init） ---------- */
 
-/** 键 = 角色 name；值 = 该角色登录态文件（相对 e2e_root）。单账号项目 init 只生成一个默认角色 */
-export const ROLES = {
-  A: '.auth/A.json',
-  B: '.auth/B.json',
-} as const
-export type Role = keyof typeof ROLES
+const { roles: ROLE_DEFS, defaultRole } = loadRoles()
+/** 键 = 角色 name；值 = 该角色登录态文件绝对路径。accounts 为空时只有 DEFAULT 一个角色 */
+export const ROLES: Record<string, string> = Object.fromEntries(ROLE_DEFS.map((r) => [r.name, r.storageState]))
+export type Role = string
 
-/** 默认角色（config: login.accounts[0].name）：`page` fixture 给的就是它的窗口 */
-export const DEFAULT_ROLE: Role = 'A'
+/** 默认角色（config login.accounts[0].name；为空时为 DEFAULT）：`page` fixture 给的就是它的窗口 */
+export const DEFAULT_ROLE: Role = defaultRole
 
 /** false → 退回 Playwright 默认「每用例新 context」（排查共享模式问题时用；env E2E_SHARE_BROWSER=0） */
 export const SHARE_BROWSER = process.env.E2E_SHARE_BROWSER !== '0'
 
 export function roleStoragePath(role: Role): string {
-  const rel = (ROLES as Record<string, string>)[role]
-  if (!rel) throw new Error(`未知角色「${role}」，可用：${Object.keys(ROLES).join(' / ')}`)
-  return path.resolve(E2E_ROOT, rel)
+  const abs = ROLES[role]
+  if (!abs) throw new Error(`未知角色「${role}」，可用：${Object.keys(ROLES).join(' / ')}（加角色：改 config login.accounts 后重跑 npm run e2e -- auth）`)
+  return abs
 }
 
 /* ---------- 会话管理：一角色一窗口，worker 级缓存 ---------- */

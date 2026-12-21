@@ -62,7 +62,7 @@
 | `login.username` | string | — | **支持 `${ENV_NAME}` 引用**，实值在 `<e2e_root>/.env.e2e.local` |
 | `login.password` | string | — | 同上，禁止明文入 config |
 | `login.storage_state` | string | `tests/e2e/.auth/storage_state.json` | 登录态落盘文件（**相对 e2e_root**）。1.0.0 起只作单账号兼容：`login.accounts` 为空时生效（init 包装成默认角色） |
-| `login.accounts` | object[] | `[]` | **多角色清单（1.0.0 起）**，init 按用户给的角色清单生成；为空 → 退化为单账号（上面的 `username` / `password` / `storage_state`）。每项：`name`（角色键，大写字母数字，也是 `.env.e2e.local` 的变量前缀 `E2E_<NAME>_*`，业务 spec 里 `pages('<NAME>')`）、`desc`、`tenant`（支持 `${ENV}`；非多租户留空）、`username` / `password`（写 `${E2E_<NAME>_USERNAME}` 这类引用，实值用户填 `.env.e2e.local`）、`storage_state`（**相对 e2e_root**，一角色一文件，如 `.auth/A.json`）。**第一个角色 = 默认角色**（`page` fixture 给的就是它的窗口）。多角色联动用例严格按用例步骤顺序切换窗口，禁止跨角色并行 |
+| `login.accounts` | object[] | `[]` | **多角色清单（1.0.0 起；1.0.1 起 init 不问、默认留空）**。为空 → 单角色 `DEFAULT`（沿用 `username` / `password` / `storage_state`，env 变量 `E2E_TENANT` / `E2E_USERNAME` / `E2E_PASSWORD`）。非空 → 每项一个角色：`name`（角色键，大写字母开头、只含大写字母 / 数字 / 下划线；业务 spec 里 `pages('<NAME>')`）、`desc`、`tenant`（`${ENV}` 引用或字面量；无则不写）、`username` / `password`（**必须是 `${E2E_<NAME>_USERNAME}` 类引用**，明文抛错；实值用户填 `.env.e2e.local`）、`storage_state`（**相对 e2e_root**，一角色一文件）。**第一项 = 默认角色**；非空后单账号字段不再生效。**运行期由 `fixtures/roles.ts` 读取**：加角色 = 改 config + `.env.e2e.local` 加值 + 重跑 `npm run e2e -- auth`，不用重跑 init。多角色联动用例严格按用例步骤顺序切换窗口，禁止跨角色并行 |
 | `login.token_keys` | string[] | `[]` | 登录成功后 localStorage 应出现的 key（如 `["ACCESS_TOKEN","REFRESH_TOKEN"]`）；非空时 login spec 断言 storageState 含它们 |
 | `login.sso.portal_host` | string | 空 | 仅 `flow=sso`：门户域名。fixture `goto(login.url)` 后 `waitForURL` 到此域再操作 |
 | `login.sso.portal_ui_lib` | string | 空 | 仅 `flow=sso`：门户 UI 库（可能与被测前端不同）→ 决定 `error_toast` 与代理定位器策略 |

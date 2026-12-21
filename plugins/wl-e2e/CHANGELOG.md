@@ -2,7 +2,21 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
-## [1.0.0] — 2026-12-21
+## [1.0.1] — 2026-12-21
+
+来源：1.0.0 发布后用户对 init 提问方式的收敛——「e2e_root 不用问、角色不用问（后续手动维护）、环境选项要来自扫项目代码、DB 只问测试库还是预发布库」。
+
+### 变更
+
+- **e2e_root 不再问**：固定独立子目录（已有 `e2e/` / `tests/e2e/` 带 package.json 则沿用，否则 `e2e/`）；Node 冲突 / 根 `.nvmrc` 的提示保留在汇总里。
+- **角色不再问，运行期从 config 读**：init 默认单角色 `DEFAULT`（`login.accounts: []`），`.env.e2e.local` 生成 `E2E_TENANT / E2E_USERNAME / E2E_PASSWORD` 三行 + 「加角色」三步说明。新增 `references/roles-template.ts` → `fixtures/roles.ts`（`yaml` 解析 config，校验 name 格式、username / password 必须是 `${ENV}` 引用、name 不重复；accounts 为空时包装成 DEFAULT）；`session.ts` 的 `ROLES` / `DEFAULT_ROLE` 与 `login.spec.ts` 的角色循环改为运行期取自它，**加角色不用重跑 init**（改 config + `.env` 加值 + 重跑 `npm run e2e -- auth`）。package.json 模板加 `yaml`。注意事项：accounts 一旦非空，原单账号也要写进 `accounts[0]`，否则 DEFAULT 不再生效。
+- **环境选项来自扫描**：init Step 1 B12 改为「环境候选扫描」——本地端口（`VITE_PORT` / `devServer.port`）、各 `.env.<profile>` 的 API 地址、部署文档里同族域名的 Web 入口、每个候选的 SSO / 验证码 / 租户开关与可达性，产出候选表；Step 2 「目标环境」直接用它做选项，**默认测试环境**，Web 地址探不到的让用户补。
+- **DB 只问「测试环境库 / 预发布环境库」**：库名来自探测、不让用户填；只探到一个时预发布选项提示用 Other 填库名。
+- 其余：config-schema / config-defaults / env 模板 / SKILL（Pre-flight 第 3 条改角色清单运行期解析）/ generator 的角色来源说明同步。
+
+### 已验证
+
+- 新模板与改后模板（roles / session / login-spec / db / db-spec / auth local / auth sso / playwright.config）占位符替换后 `tsc --noEmit` 零错误（临时装 `@playwright/test@1.60.0` + `mysql2` + `yaml`）；单角色 config（accounts 为空）与双角色 config 两种情况下 `playwright test --list` 都能按角色列出 login.spec。
 
 来源：铁建投招投标模块（双租户 + 跨租户联动 + DB 双验证）接入前，用户按实际测试需求对插件做的五项裁决。都是不兼容的配置 / 行为变更，所以升 MAJOR。
 
