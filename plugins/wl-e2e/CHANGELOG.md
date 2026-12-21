@@ -2,6 +2,34 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
+## [1.1.0] — 2026-12-21
+
+来源：铁建投项目（双库 SIT：测试库 `tiejiantou_erp_sit` / 预发布库 `tiejiantou_erp_test`，运行期由 `restart-test.sh` 按 `DEPLOY_ENV` 切库）首次跑完 1.0.1 init 后，用户指出两处缺口：① 被测后端某一时刻只连一个库，`E2E_DB_DATABASE` 却只切 DB 直查，登录账号与登录态还是不分库的一份——切到预发布库时账号对不上；② init 没有「多租户 / 单租户」的独立判定，env 模板里 `E2E_TENANT=` 靠一句「非多租户项目删掉」手工处理。向后兼容：老 config 不含 `<DB>`、老 env 不变时行为与 1.0.x 完全一致，所以升 MINOR。
+
+### 变更
+
+- **凭据按目标库分套（`<DB>` 占位符）**：`login.tenant` / `login.username` / `login.password` / `login.storage_state` 与 `accounts[].*` 的值可含 `<DB>`，由 `fixtures/roles.ts` 运行期替换——`E2E_DB_DATABASE`（留空取 `db_verify.default`）→ `test` / `preprod`；**`${…}` 引用内替换为大写**拼 env 变量名（`${E2E_<DB>_USERNAME}` → `E2E_TEST_USERNAME` / `E2E_PREPROD_USERNAME`），**路径里替换为小写**拼登录态目录（`.auth/<DB>/storage_state.json` → `.auth/test/…` / `.auth/preprod/…`）。config 直读即所见，用户在 env 里填的名字与 config 一眼对得上。`roles.ts` 新增导出 `currentDb()`，`RoleList` 多一个 `db` 字段；`session.ts` 新增导出 `DB`；两个 auth fixture 模板的 `STORAGE_STATE_PATH` 挪到 `loadLocalEnv()` 之后按同样规则替换，不传参时的默认凭据也按库（`process.env[\`E2E_${DB_ENV}_USERNAME\`]`，新增占位符 `<db_verify.default>`）。**切库 = 账号 + 登录态 + DB 一起切**：`E2E_DB_DATABASE=preprod npm run e2e -- auth` 落 `.auth/preprod/`，`fixtures/db.ts` 的 `activeDbName()` 同口径。
+- **init 探测多租户（新增 Step 1 B14 + config `project.multi_tenant`）**：三处取证——前端各 `.env*` 的 `VITE_APP_TENANT_ENABLE`（目标环境 profile 没覆盖就取 `.env` 基础层）、后端 `application*.yaml` 的租户开关（芋道系 `yudao.tenant.enable`）、登录页有无租户 / 企业名称字段。裁决：前端 true **或** 后端 true → 多租户；都 false 且登录页无字段 → 单租户；前后端矛盾 → **以目标环境前端构建值为准**（登录页渲不渲染租户字段由前端决定）并在 Step 2 加一题确认。落地：多租户 → `login.fields.tenant` 填定位器、`login.tenant: "${E2E_<DB>_TENANT}"`、env 两组凭据各带 `E2E_<DB>_TENANT=` 行、`db_verify.notes` 写「多租户表强制 tenant_id」；单租户 → 三处留空、env 不生成 TENANT 行（fixture `TENANT_INPUT=''` 自动跳过）。
+- **env 模板按库两组**：`references/env-local-template.env` 登录段改为「测试库那组 `E2E_TEST_USERNAME` / `E2E_TEST_PASSWORD`」+「预发布库那组 `E2E_PREPROD_*`」（没探到预发布库的项目整段删除），TENANT 行用 `<tenant.line.test>` / `<tenant.line.preprod>` 占位由 init 按 B14 替换或删除；「加角色」示例改 `E2E_<DB>_<NAME>_*` / `.auth/<DB>/<NAME>.json`。
+- **login spec 用例标题带库名**：「角色 DEFAULT（库 test）：登录并落盘 test/storage_state.json」，`-g "库 preprod"` 可只跑一个库；缺凭据的报错指明「检查 .env.e2e.local 的「test」那组」。
+- **init.md 同步**：B12 候选表的租户开关改引 B14；Q5 改写为按库分套；Q6 选定 DB 同时决定 `<DB>` 默认替换值与默认用哪组凭据；Step 3 config / env / fixture 占位符（新增 `<db_verify.default>`、`<login.storage_state>` 保留字面 `<DB>`、单租户 `<login.fields.tenant>` 填 `''`）/ `--list` 预期标题 / 根布局；Step 4 切库命令与报错文案；Step 5 新增「多租户 / 角色与窗口」结论段、DB 段补「切完先重跑 auth」、收尾提醒「换目标库只改 `E2E_DB_DATABASE`，不用动 config」。
+- **config-schema / config-defaults**：字段表加 `project.multi_tenant`；`login.*` 与 `accounts` 说明补 `<DB>`；新增「`<DB>` 占位符」小节（替换表、切库语义、向后兼容、只有测试库时的预期行为）；示例改为两组 env + 带 `<DB>` 的 config。
+- **SKILL / agents / known-traps**：Pre-flight 第 3 条改「按角色 × 目标库」、刚切过 `E2E_DB_DATABASE` 也要重跑 auth；config 读取段补 `multi_tenant` 与 `<DB>`；generator / planner / healer 四处 `browser_set_storage_state` 路径说明补「`<DB>` 先按当前库替换」，healer config 字段列表补 `multi_tenant`；known-traps 多租户首字段改 `${E2E_<DB>_TENANT}` + 引 B14，新增「切了库登录态还是另一个库的」一条。
+
+### 迁移（已有项目，如铁建投刚 init 的 1.0.1 形态）
+
+1. config：`project` 加 `multi_tenant: <B14 结论>`；`login.tenant`（多租户）/ `username` / `password` 改成 `${E2E_<DB>_…}`；`storage_state` 改 `.auth/<DB>/storage_state.json`；`accounts` 如有也加 `<DB>`。
+2. `.env.e2e.local`：登录段按库拆成 `E2E_TEST_*` / `E2E_PREPROD_*` 两组（单租户没有 TENANT 行），DB 段不动。
+3. 重生成 `fixtures/roles.ts`（`references/roles-template.ts`，占位符 `<e2e_root.from_fixtures>`）与 `auth/login.spec.ts`（`references/login-spec-template.ts`）；两个 auth fixture 若要「不传参直接 `login(page)`」也按库取默认值，则按模板重生成（多一个占位符 `<db_verify.default>`）。
+4. `npm exec -- tsc --noEmit` + `npm exec -- playwright test --list`，标题应出现「（库 test）」。老 config / 老 env 不改也照常工作（向后兼容），只是切库时账号不跟着切。
+
+### 已验证
+
+- 临时工程（复用 `@playwright/test@1.60.0` + `mysql2` + `yaml`）把 8 个 TS 模板（roles / session / auth local / auth sso / db / db-spec / login-spec / playwright.config）的占位符替换后 `tsc --noEmit` **零错误**；`claude plugin validate` 通过。
+- 四组 config × 两个库跑 `playwright test --list` 与 `loadRoles()` 探针：A 单角色双库多租户 → 默认 `E2E_TEST_TENANT/USERNAME/PASSWORD` + `.auth/test/storage_state.json`，`E2E_DB_DATABASE=preprod` → 全部切到 `E2E_PREPROD_*` + `.auth/preprod/`，用例标题「角色 DEFAULT（…）（库 test|preprod）：登录并落盘 test|preprod/storage_state.json」；B 多角色双库 → `E2E_PREPROD_A_TENANT` / `.auth/preprod/A.json`，无租户角色 `tenant: null`；C 单租户只有测试库 → `tenant: null`，设 preprod 时解析成 `E2E_PREPROD_*`（运行时 spec 报缺变量，预期）；D 老 config 不含 `<DB>` → 原样 `E2E_TENANT` / `E2E_USERNAME` / `.auth/storage_state.json`（向后兼容）。
+- env 模板 `<tenant.line.test>` / `<tenant.line.preprod>` 三种形态：多租户整行替换 → 两组各 3 行；单租户整行删除 → 两组各 2 行无残留占位；没预发布库删段 → 只剩 TEST 组。期间修掉一个真 bug：占位符曾与下一行 `E2E_TEST_USERNAME=` 写在同一行，替换后变成 `E2E_TEST_TENANT=E2E_TEST_USERNAME=`。
+- 铁建投 `e2e/` 按「迁移」步骤升级后 `tsc --noEmit` + `--list`（见 1.1.0 迁移记录）。
+
 ## [1.0.1] — 2026-12-21
 
 来源：1.0.0 发布后用户对 init 提问方式的收敛——「e2e_root 不用问、角色不用问（后续手动维护）、环境选项要来自扫项目代码、DB 只问测试库还是预发布库」。

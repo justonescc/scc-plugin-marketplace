@@ -78,7 +78,7 @@
 | **`.env.e2e.local` 骨架是 `KEY=`（空字符串）** | `process.env.X ?? default` 拦不住空串，判空用 `\|\|`；空值直接抛「缺少 E2E_X（检查 e2e_root 下 .env.e2e.local）」 |
 | **登录失败干等 30s 超时**，看不出是租户/密码错 | 先到先得：`Promise.race([waitForURL(离开 /login), 错误提示节点.waitFor])`，错误提示先出现就把文案带进 Error（element-ui/plus：`.el-message--error, .el-notification`） |
 | **`el-button` 渲染为 `<button type="button">`**，不是 `type=submit`；`el-input` 无 `name` 属性 | 按钮按 class/文案定位（如 `button.loginBtn`）；输入框按 `placeholder` / `type=password` 定位 |
-| **多租户首字段「企业名称」必填**（`v-if="tenantEnable"`） | config 配 `login.fields.tenant` + `login.tenant: ${E2E_TENANT}`；fixture 用 `count() > 0` 条件填写，非多租户环境自动跳过 |
+| **多租户首字段「企业名称」必填**（`v-if="tenantEnable"`） | init B14 判 `project.multi_tenant`；多租户 → config 配 `login.fields.tenant` + `login.tenant: ${E2E_<DB>_TENANT}`（按库分套，roles.ts 运行期替换），fixture 用 `count() > 0` 条件填写；单租户 → 两处留空自动跳过 |
 | **路由 history 模式**（非 hash） | 成功判定是 URL pathname 离开 `/login`（不是 `#/login`）；未登录访问业务页被守卫重定向到 `/login?redirect=...` |
 | **SSO 链路用「离开 /login」判成功**（`login.flow: sso`，守卫 `SSOLogin()` 跳外部门户） | 全程 URL 不经过 `/login`：goto 入口一返回（URL 是 `/`，不含 `/login`）就误判成功，表单还没填。用 `auth-fixture-sso-template.ts`：先 `waitForURL` 到门户域 → 操作 → 成功 = URL 回到被测 origin；回调页（如 `/selectCard` 选公司）操作完、URL 离开 `callback_path` 后才算 `isLoginComplete`；storageState 在回调页操作**之后**才落盘（token 由回调页写入） |
 | **门户表单有必做步骤，不做则登录按钮 `:disabled`**（如勾《用户协议》checkbox，`:disabled="!canSubmit"`） | config `login.sso.pre_submit` 列定位器（如 `['.el-checkbox']`）；fixture 对含 checkbox 的元素「确保勾选」（先 `isChecked()` 再 click，避免取消），其余直接 click。init B9 9c 扫门户表单的按钮禁用条件 |
@@ -91,7 +91,8 @@
 | **每次运行开始清空所有 project 的 `test-results/`**（含本次没跑的模块） | Playwright 固有行为，产物是瞬时调试材料；要留档就跑完立刻复制或 `--output <dir>` |
 | **`devices['Desktop Chrome']` 在 project 层 spread 会覆盖顶层 `use.viewport`** | 只跑 chromium 时不要 spread `devices`，顶层 `use` 写 `browserName: 'chromium'` + `viewport` 即可 |
 | **用 user 级 `npx playwright run-test-mcp-server` 而不是项目级 `.mcp.json`**（任何布局；本插件 MCP 一律项目级） | user 级 cwd 是项目根、跟全局 playwright 版本走：子目录布局下没有 config，`browser_navigate` 报 `Must setup test`（`browser_*` 必须先 `*_setup_page`，setup 依赖 config 的 project / testDir），`test_list` / `test_run` 扫到整仓 vitest spec 且全局 / 本地两份 `@playwright/test` 报 `did not expect test.use()`（0 tests，`--config` 也救不了）；根布局下能跑但版本与项目锁的不一致。统一用 init 生成的项目级 `.mcp.json`（`node <e2e_root>/node_modules/@playwright/test/cli.js run-test-mcp-server --config <e2e_root>/playwright.config.ts`，入库共享）；本机已有的同名 user 级注册删掉（`claude mcp remove playwright-test -s user`）；可用性以 e2e_root 下 `test_list` 列出测试为准 |
-| **代理在 MCP 浏览器里用 `browser_type` 输账号密码登录** | 密码进工具调用参数 / transcript。登录态由主会话跑 auth spec 刷新（Pre-flight 第 3 条），代理用 `browser_set_storage_state` **只传文件路径**加载 `<e2e_root>/<login.storage_state>`；缺失 / 过期 → 停下让主会话刷新（healer 有 Bash，可自己跑 auth spec） |
+| **代理在 MCP 浏览器里用 `browser_type` 输账号密码登录** | 密码进工具调用参数 / transcript。登录态由主会话跑 auth spec 刷新（Pre-flight 第 3 条），代理用 `browser_set_storage_state` **只传文件路径**加载 `<e2e_root>/<login.storage_state>`（1.1.0 路径含 `<DB>`：按当前 `E2E_DB_DATABASE`——留空取 `db_verify.default`——替换成 `test` / `preprod`）；缺失 / 过期 → 停下让主会话刷新（healer 有 Bash，可自己跑 auth spec） |
+| **切了库登录态还是另一个库的**（`E2E_DB_DATABASE=preprod` 但 `.auth/preprod/` 没文件） | 1.1.0 登录态按库分目录：切库后先 `E2E_DB_DATABASE=preprod npm run e2e -- auth` 落该库登录态，再跑业务；账号 / 登录态 / DB 三者由同一个 `E2E_DB_DATABASE` 对准，别只改 DB 连接 |
 | **tsc 校验报 `Cannot find name 'process'` / `Cannot find module 'node:fs'`**（fixture 用到 `process` / `__dirname` / `node:fs`） | e2e 工程 devDependencies 补 `@types/node` + `typescript`（init 已生成；`npx tsc` 缺 typescript 会去下载） |
 | **`npm exec -- playwright test --list` 在 Node 14 下只报语法错误** | `pree2e` 守卫只挂 `npm run`，不覆盖 `npm exec` / `npx`；先切 Node ≥18（`cd e2e && nvm use`，e2e 有 `.nvmrc`） |
 | **全新机器没有全局 playwright** | `@playwright/test` 取 `npm view` latest 并下载浏览器（国内 `PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright`）；user 级 MCP 的 `npx playwright` 会自动拉 latest（npm ≥7 非交互不卡提示），与项目版本可能不一致 → `npm i -g playwright@<项目同版本>`（不装浏览器），或直接用 e2e_root 下的项目级 `.mcp.json` |
@@ -108,7 +109,7 @@ cd <e2e_root> && <PKG> playwright test <test_dir>/<模块> --reporter=line
 cd <e2e_root> && <PKG> playwright test <test_dir>/<模块>/xxx.spec.ts -g "用例名" --reporter=line
 # 类型检查（spec 文件；在 e2e_root 下才能解析 @playwright/test 类型）
 cd <e2e_root> && npx tsc --noEmit --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom <test_dir>/<模块>/*.spec.ts
-# 重新登录落盘（先删 <e2e_root>/<login.storage_state>）
+# 重新登录落盘（先删 <e2e_root>/<login.storage_state>；路径含 <DB> 的按当前库替换）
 cd <e2e_root> && <PKG> playwright test <test_dir>/auth --reporter=line
 # 失败现场
 find <e2e_root>/<test_dir> -path '*/test-results/*' -name error-context.md

@@ -1,5 +1,5 @@
 {
   "name": "wl-e2e",
-  "version": "1.0.1",
-  "description": "Playwright E2E 测试流水线:联动挖掘 → 计划 → 生成 → 修复四代理串行,三轮检查与防停滞纪律;先问「回归 / 测试」两种模式;多角色登录(login.accounts 运行期由 fixtures/roles.ts 读取,一角色一窗口,pages('<ROLE>'),加角色不用重跑 init),整次运行一个浏览器(业务 spec 从 fixtures/session.ts 导入 test);DB 直查默认开启(fixtures/db.ts,凭据只在 .env.e2e.local,init 从后端 yaml 预填测试库/预发布库);数据保留不清理;init 只问目标环境(选项来自扫项目代码,默认测试环境)与 DB 库;/wl-e2e:init 固定 e2e/ 独立子目录,全新电脑无 Node/playwright/浏览器/MCP 逐步兜底,e2e 目录可暂不入库;MCP 一律项目级 .mcp.json 由 init 生成在 e2e_root(Claude Code 从 e2e_root 启动);模块即 project 产物按模块落盘"
+  "version": "1.1.0",
+  "description": "Playwright E2E 测试流水线:联动挖掘 → 计划 → 生成 → 修复四代理串行,三轮检查与防停滞纪律;先问「回归 / 测试」两种模式;多角色登录(login.accounts 运行期由 fixtures/roles.ts 读取,一角色一窗口,pages('<ROLE>'),加角色不用重跑 init),凭据按目标库分套(<DB> 占位符,E2E_TEST_* / E2E_PREPROD_*,登录态 .auth/<db>/,E2E_DB_DATABASE 一个变量切账号+登录态+DB),init 探测多租户(project.multi_tenant:前端 VITE_APP_TENANT_ENABLE / 后端 yudao.tenant.enable / 登录页租户字段);整次运行一个浏览器(业务 spec 从 fixtures/session.ts 导入 test);DB 直查默认开启(fixtures/db.ts,凭据只在 .env.e2e.local,init 从后端 yaml 预填测试库/预发布库);数据保留不清理;init 只问目标环境(选项来自扫项目代码,默认测试环境)与 DB 库;/wl-e2e:init 固定 e2e/ 独立子目录,全新电脑无 Node/playwright/浏览器/MCP 逐步兜底,e2e 目录可暂不入库;MCP 一律项目级 .mcp.json 由 init 生成在 e2e_root(Claude Code 从 e2e_root 启动);模块即 project 产物按模块落盘"
 }

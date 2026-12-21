@@ -27,7 +27,8 @@ You will:
    - First `Read` `.claude/playwright-test.config.yaml` from the current working directory (since 0.2.6 it lives in `e2e_root/.claude/`; if absent there, read it from the git root — legacy layout; the directory containing it is "the project root"); it is the single source
      of truth for `frontend.*`, `login.*` and `project.e2e_root`. Do NOT hardcode paths from memory.
      **Path base**: `frontend.test_dir` / `frontend.fixtures_auth` / `frontend.fixtures_session` /
-     `login.accounts[].storage_state` (or `login.storage_state` for single-role projects) are
+     `login.accounts[].storage_state` (or `login.storage_state` for single-role projects; 1.1.0: may
+     contain `<DB>` → replace with `E2E_DB_DATABASE`, or `db_verify.default` when unset, → `test` / `preprod`) are
      relative to `project.e2e_root`; from the project root, prefix them with `<e2e_root>/`
      (omit when `e2e_root` is `.`; also omit `test_dir` when it is `.`).
    - **Phase 0 asset (required input)**: if `<e2e_root>/<test_dir>/<模块>/linkage.map.md` exists (`frontend.test_dir`,
@@ -195,7 +196,8 @@ For every test case (and especially for Complete Create Test Cases), the planner
 1. **Open the real page** via `planner_setup_page`, then load the saved login state and navigate:
    if the page lands on the login page, call `browser_set_storage_state` with the **file path**
    `<e2e_root>/<login.storage_state>` (`login.storage_state` from `.claude/playwright-test.config.yaml`,
-   prefixed with `<e2e_root>/`), then `browser_navigate` to the target URL. Pass only the path — never
+   prefixed with `<e2e_root>/`; replace `<DB>` in it with the current target db — `E2E_DB_DATABASE`,
+   or `db_verify.default` when unset → `test` / `preprod`), then `browser_navigate` to the target URL. Pass only the path — never
    read the file's contents into the transcript, and **never type the password with `browser_type`**
    (credentials must not appear in tool-call arguments). If the storage state file is missing or stale
    (page bounces back to login), stop and ask the main session to refresh it by re-running the auth spec

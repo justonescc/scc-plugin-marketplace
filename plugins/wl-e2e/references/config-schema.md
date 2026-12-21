@@ -41,6 +41,7 @@
 | `project.e2e_root` | string | `"."` | E2E 子项目根（相对 config 所在目录）。0.2.6 子目录布局 config 就在其中，填 `"."`；0.2.5 及以前 config 在 git 根时填子目录名。独立子目录时 init 在其中生成 `package.json` / `node_modules` / `playwright.config.ts` / `.gitignore`，不改根 package.json。见上「路径基准」 |
 | `project.pkg_manager` | string | `pnpm` | `pnpm` / `npm` / `yarn` / `bun`；展开为执行前缀 `<PKG>`（见上表）。**独立子目录布局固定 `npm`**（init 生成的是 npm 工程，前端用 pnpm / yarn 不影响） |
 | `project.ui_lib` | string | — | 主 UI 组件库（element-plus / element-ui / ant-design-vue / naive-ui…）；agent 提示词按此适配定位器策略 |
+| `project.multi_tenant` | bool | `false` | 多租户系统？**1.1.0** init Step 1 B14 探测填入（前端 `VITE_APP_TENANT_ENABLE` / 后端 `yudao.tenant.enable` / 登录页租户字段；矛盾以目标环境前端构建值为准）。`true` → `login.fields.tenant` 有定位器、`login.tenant` 为 `${E2E_<DB>_TENANT}`、DB 断言必须传 `tenantId`；`false` → 三处留空，fixture 跳过租户字段 |
 | `frontend.root` | string | `"."` | 前端仓库根，相对 config 所在项目根；前后端同仓时 `"."` |
 | `frontend.vue_dirs` | string[] | `src/views`, `src/components` | Vue SFC 扫描目录（相对 frontend.root） |
 | `frontend.views_root` | string | `src/views` | 业务页面根，模块定位入口（相对项目根） |
@@ -58,11 +59,11 @@
 | `login.fields.username` | string | `input[name="username"]` | 用户名输入框定位（`sso` 时为门户表单） |
 | `login.fields.password` | string | `input[type="password"]` | 密码输入框定位（`sso` 时为门户表单） |
 | `login.submit_button` | string | `button[type="submit"]` | 提交按钮定位（el-button 渲染为 `<button type="button">`，按 class/文案定位） |
-| `login.tenant` | string | 空 | 多租户企业名称，**支持 `${ENV_NAME}` 引用**（如 `${E2E_TENANT}`） |
-| `login.username` | string | — | **支持 `${ENV_NAME}` 引用**，实值在 `<e2e_root>/.env.e2e.local` |
+| `login.tenant` | string | 空 | 多租户企业名称，**支持 `${ENV_NAME}` 引用与 `<DB>` 占位符**（如 `${E2E_<DB>_TENANT}`）；`project.multi_tenant=false` 时留空 |
+| `login.username` | string | — | **支持 `${ENV_NAME}` 引用与 `<DB>`**（1.1.0 init 写 `${E2E_<DB>_USERNAME}`），实值在 `<e2e_root>/.env.e2e.local` 的 `E2E_TEST_USERNAME` / `E2E_PREPROD_USERNAME` |
 | `login.password` | string | — | 同上，禁止明文入 config |
-| `login.storage_state` | string | `tests/e2e/.auth/storage_state.json` | 登录态落盘文件（**相对 e2e_root**）。1.0.0 起只作单账号兼容：`login.accounts` 为空时生效（init 包装成默认角色） |
-| `login.accounts` | object[] | `[]` | **多角色清单（1.0.0 起；1.0.1 起 init 不问、默认留空）**。为空 → 单角色 `DEFAULT`（沿用 `username` / `password` / `storage_state`，env 变量 `E2E_TENANT` / `E2E_USERNAME` / `E2E_PASSWORD`）。非空 → 每项一个角色：`name`（角色键，大写字母开头、只含大写字母 / 数字 / 下划线；业务 spec 里 `pages('<NAME>')`）、`desc`、`tenant`（`${ENV}` 引用或字面量；无则不写）、`username` / `password`（**必须是 `${E2E_<NAME>_USERNAME}` 类引用**，明文抛错；实值用户填 `.env.e2e.local`）、`storage_state`（**相对 e2e_root**，一角色一文件）。**第一项 = 默认角色**；非空后单账号字段不再生效。**运行期由 `fixtures/roles.ts` 读取**：加角色 = 改 config + `.env.e2e.local` 加值 + 重跑 `npm run e2e -- auth`，不用重跑 init。多角色联动用例严格按用例步骤顺序切换窗口，禁止跨角色并行 |
+| `login.storage_state` | string | `tests/e2e/.auth/<DB>/storage_state.json` | 登录态落盘文件（**相对 e2e_root**，1.1.0 起按库分目录，`<DB>` 由 roles.ts 替换为 `test` / `preprod`）。只作单账号兼容：`login.accounts` 为空时生效（init 包装成默认角色） |
+| `login.accounts` | object[] | `[]` | **多角色清单（1.0.0 起；1.0.1 起 init 不问、默认留空）**。为空 → 单角色 `DEFAULT`（沿用 `username` / `password` / `storage_state`）。非空 → 每项一个角色：`name`（角色键，大写字母开头、只含大写字母 / 数字 / 下划线；业务 spec 里 `pages('<NAME>')`）、`desc`、`tenant`（`${ENV}` 引用或字面量；单租户不写）、`username` / `password`（**必须是 `${E2E_<DB>_<NAME>_USERNAME}` 类引用**，可含 `<DB>`，明文抛错；实值用户填 `.env.e2e.local`，两个库各一组）、`storage_state`（**相对 e2e_root**，`.auth/<DB>/<NAME>.json`）。**第一项 = 默认角色**；非空后单账号字段不再生效。**运行期由 `fixtures/roles.ts` 读取**（含 `<DB>` 替换）：加角色 = 改 config + `.env.e2e.local` 加值 + 重跑 `npm run e2e -- auth`，不用重跑 init。多角色联动用例严格按用例步骤顺序切换窗口，禁止跨角色并行 |
 | `login.token_keys` | string[] | `[]` | 登录成功后 localStorage 应出现的 key（如 `["ACCESS_TOKEN","REFRESH_TOKEN"]`）；非空时 login spec 断言 storageState 含它们 |
 | `login.sso.portal_host` | string | 空 | 仅 `flow=sso`：门户域名。fixture `goto(login.url)` 后 `waitForURL` 到此域再操作 |
 | `login.sso.portal_ui_lib` | string | 空 | 仅 `flow=sso`：门户 UI 库（可能与被测前端不同）→ 决定 `error_toast` 与代理定位器策略 |
@@ -81,39 +82,62 @@
 | `db_verify.notes` | string | 空 | 驱动/只读账号/状态列存储格式（枚举名 vs 数字码）/ 哪些表是跨租户表（查询时传归属租户）等备注 |
 | `traps_extra` | string[] | `[]` | 项目专属陷阱，与 `known-traps.md` 一并粘给代理 |
 
-## `${ENV_NAME}` 引用与 `.env.e2e.local`
+## `${ENV_NAME}` 引用、`<DB>` 占位符与 `.env.e2e.local`
 
 任何字段值可写 `${ENV_NAME}`。运行时解析顺序：进程环境变量 → **e2e_root 下**的 `.env.e2e.local`（`KEY=value` 一行一个）。
+
+### `<DB>` 占位符（1.1.0，凭据按目标库分套）
+
+被测后端某一时刻只连一个库（如 SIT 按 `DEPLOY_ENV` 切测试库 / 预发布库），E2E 的**登录账号、登录态文件、DB 直查三者必须对准同一个库**。`login.tenant` / `login.username` / `login.password` / `login.storage_state` 与 `accounts[].*` 的值可含 `<DB>`，由 `fixtures/roles.ts` 运行期替换：
+
+| 当前目标库 | 替换值 | 来源 |
+|---|---|---|
+| `test` | `${…}` 内 → `TEST`，路径内 → `test` | `E2E_DB_DATABASE=test`，或留空取 `db_verify.default: test` |
+| `preprod` | `${…}` 内 → `PREPROD`，路径内 → `preprod` | `E2E_DB_DATABASE=preprod` |
+
+- `${E2E_<DB>_USERNAME}` → `E2E_TEST_USERNAME` / `E2E_PREPROD_USERNAME`（env 变量名大写）
+- `.auth/<DB>/storage_state.json` → `.auth/test/storage_state.json` / `.auth/preprod/storage_state.json`（路径小写）
+- **切库一个变量全切**：`E2E_DB_DATABASE=preprod npm run e2e -- auth` → 用预发布库那组账号登录、登录态落 `.auth/preprod/`、`fixtures/db.ts` 也连预发布库（它的 `activeDbName()` 与 roles.ts 同口径）。两个库账号相同时两组填一样的值。
+- 老 config 不含 `<DB>` 时行为与 1.0.x 完全一致（向后兼容）；`session.ts` 导出 `DB`、`roles.ts` 导出 `currentDb()` 供业务 spec 按库分叉。
+- init 只探到测试库、没有预发布库时，`.env.e2e.local` 只生成 TEST 组（PREPROD 组删除），`E2E_DB_DATABASE=preprod` 会报「角色 X 缺少 E2E_PREPROD_USERNAME」——这是预期行为。
 
 ```
 # e2e/.claude/playwright-test.config.yaml（入库，无敏感值；0.2.6 子目录布局，相对路径以本文件所在目录为基准）
 project:
   e2e_root: .
+  multi_tenant: true
 frontend:
   root: ../<前端目录>
 login:
+  tenant: "${E2E_<DB>_TENANT}"
+  username: "${E2E_<DB>_USERNAME}"
+  password: "${E2E_<DB>_PASSWORD}"
+  storage_state: .auth/<DB>/storage_state.json
   accounts:
-    - { name: A, desc: 招标方, tenant: "${E2E_A_TENANT}", username: "${E2E_A_USERNAME}", password: "${E2E_A_PASSWORD}", storage_state: .auth/A.json }
-    - { name: B, desc: 投标方, tenant: "${E2E_B_TENANT}", username: "${E2E_B_USERNAME}", password: "${E2E_B_PASSWORD}", storage_state: .auth/B.json }
+    - { name: A, desc: 招标方, tenant: "${E2E_<DB>_A_TENANT}", username: "${E2E_<DB>_A_USERNAME}", password: "${E2E_<DB>_A_PASSWORD}", storage_state: .auth/<DB>/A.json }
+    - { name: B, desc: 投标方, tenant: "${E2E_<DB>_B_TENANT}", username: "${E2E_<DB>_B_USERNAME}", password: "${E2E_<DB>_B_PASSWORD}", storage_state: .auth/<DB>/B.json }
 db_verify:
   enabled: true
   default: test
 
 # e2e/.env.e2e.local（gitignore，绝不入库；init 生成骨架，登录凭据用户填，DB 连接由 init 从后端 yaml 预填）
-E2E_A_TENANT=测试A
-E2E_A_USERNAME=zhangsan
-E2E_A_PASSWORD=真实密码
-E2E_B_TENANT=测试B
-E2E_B_USERNAME=lisi
-E2E_B_PASSWORD=真实密码
+# ---- 测试库那组（默认）----
+E2E_TEST_TENANT=测试A
+E2E_TEST_USERNAME=zhangsan
+E2E_TEST_PASSWORD=真实密码
+# ---- 预发布库那组 ----
+E2E_PREPROD_TENANT=预发布A
+E2E_PREPROD_USERNAME=zhangsan
+E2E_PREPROD_PASSWORD=真实密码
 E2E_DB_URL_TEST=jdbc:mysql://host:3306/erp_sit?useSSL=false
 E2E_DB_URL_PREPROD=jdbc:mysql://host:3306/erp_test?useSSL=false
 E2E_DB_USER=xxx
 E2E_DB_PASS=真实密码
+E2E_DB_DATABASE=
 ```
 
 规则：
-- 生成 spec 时 `${ENV}` 必须先解析为运行期从 `process.env` 读取的写法（见 `auth-fixture-template.ts`），**解析后的明文不得写进任何落盘 spec**
+- 生成 spec 时 `${ENV}` 必须先解析为运行期从 `process.env` 读取的写法（见 `auth-fixture-template.ts`），**解析后的明文不得写进任何落盘 spec**；`<DB>` 由 roles.ts 替换后再取 `process.env[变量名]`，spec 里不要写死 `TEST` / `PREPROD`
 - `.env.e2e.local` 由 `/wl-e2e:init` 创建骨架：登录凭据是 `KEY=`（空字符串）由用户填，fixture 判空要用 `||` 不能用 `??`；DB 连接串 / 账号 / 口令由 init 从后端 yaml 预填（1.0.0，用户裁决）——**只允许存在于这个文件**，不进 config、不进 spec、不进日志、不复制到其他文件
 - `db_verify.cred_source` 只放「到哪找」的指引，不放 DSN 本体
 

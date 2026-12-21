@@ -83,7 +83,7 @@ patterns. Those definitions are authoritative for this healer as well.
 
 - `Read` `.claude/playwright-test.config.yaml` from the current working directory (since 0.2.6 it lives in `e2e_root/.claude/`; if absent there, read it from the git root — legacy layout). The directory containing it is "the project root" for every relative path below. It is the single source of
   truth for `frontend.*`, `login.*`, `project.*` and `backend.*` values (`test_dir`, `pkg_manager`,
-  `e2e_root`, `api_prefix`, `ui_lib`, `fixtures_auth`, `fixtures_session`, `login.accounts[]` (role names + storage files; `login.storage_state` only for single-role projects), `db_verify.*`). Do NOT rely on hardcoded values from
+  `e2e_root`, `api_prefix`, `ui_lib`, `multi_tenant` (1.1.0: true → DB assertions must pass tenantId), `fixtures_auth`, `fixtures_session`, `login.accounts[]` (role names + storage files; `login.storage_state` only for single-role projects; both may contain `<DB>` — replace with the current target db `E2E_DB_DATABASE` / `db_verify.default` → `test` / `preprod`, `fixtures/session.ts` exports the resolved `DB`), `db_verify.*`). Do NOT rely on hardcoded values from
   memory or from the failing test if they diverge from the config.
 - **Path base / execution dir**: `test_dir`, `fixtures_auth`, `fixtures_session`, `db_verify.helper` and `login.accounts[].storage_state` are relative
   to `project.e2e_root` (default `.`); prefix with `<e2e_root>/` when reading/writing from the
@@ -175,7 +175,8 @@ Workflow (in this exact order, no shortcuts):
 1. `browser_navigate` to `<login.url>` from the config (only to open the context).
 2. Restore the saved login state: `browser_set_storage_state` with the **file path** of the
    **default role** (`<e2e_root>/<login.accounts[0].storage_state>`; single-role projects
-   `<e2e_root>/<login.storage_state>`). If the failing step runs as another role, load that
+   `<e2e_root>/<login.storage_state>`; in both, replace `<DB>` with the current target db first —
+   see *Config* above). If the failing step runs as another role, load that
    role's file (`login.accounts[].storage_state`) instead — path only, never the file contents. Do **not** type the
    password with `browser_type` (it would land in tool-call arguments / the transcript). If the file is
    missing or stale, refresh it first with the real runner: `cd <e2e_root> && <PKG> playwright test
@@ -306,7 +307,8 @@ When a role's window is reused across cases (both in the default shared-session 
 - Reproduce the failing flow in the live browser to capture the current DOM at the failure point:
   1. Use `browser_navigate` to reach the starting URL. The browser context managed by the MCP
      tools is fresh and does **not** automatically inherit the storage state saved at
-     `<login.accounts[0].storage_state>` (default role; single-role: `login.storage_state`) — load it explicitly: after the first `browser_navigate`, call
+     `<login.accounts[0].storage_state>` (default role; single-role: `login.storage_state`; replace
+     `<DB>` with the current target db first) — load it explicitly: after the first `browser_navigate`, call
      `browser_set_storage_state` with the **file path** of that role (path only,
      never the file contents), then navigate again. If the file is missing or stale (bounced back to
      login), refresh it with the real runner — `cd <e2e_root> && <PKG> playwright test <test_dir>/auth
@@ -335,7 +337,8 @@ Your workflow (single-browser, all-inline):
    involved in the failing step and note their current selectors, labels, and structure.
 5. **Open ONE persistent browser session**: `browser_navigate` to `<login.url>` (only to open the
    context), `browser_set_storage_state` with the path of the default role's storage file
-   (`<e2e_root>/<login.accounts[0].storage_state>`; single-role: `<login.storage_state>`), then
+   (`<e2e_root>/<login.accounts[0].storage_state>`; single-role: `<login.storage_state>`; replace
+   `<DB>` with the current target db first), then
    `browser_navigate` to the starting URL. Stay in this session for the rest of the repair.
 6. **Inline reproduction per failing test**: For each failing test, `browser_run_code_unsafe`
    that mirrors the spec's mock setup + navigation + assertion (see *Phase 3* in *Browser

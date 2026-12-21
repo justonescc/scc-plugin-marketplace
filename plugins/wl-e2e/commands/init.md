@@ -60,9 +60,10 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
 12. **★ 环境候选扫描（决定 Step 2「目标环境」的选项；只读）**，产出一张候选表（环境 | Web 入口 | API | SSO / 验证码 / 租户开关 | 可达性）：
     - **本地**：前端 `vite.config.*` 的 `devServer.port` / `.env` 的 `VITE_PORT`（都没有按 5173）→ `http://localhost:<port>/`，再看 `VITE_BASE_PATH` / `base` 配置拼入口路径（如 `/admin-ui-vue3/`）
     - **测试 / 生产**：前端 `.env.<profile>`（`.env.test` / `.env.sit` / `.env.prod` 等）里的 `VITE_BASE_URL` / `VUE_APP_BASE_API` / `VITE_API_URL` → 记 API 地址与 profile 名；**Web 入口**从 `deploy/*.md`、`Jenkinsfile*`、`README` 里 grep `https?://`，取与 API 主机同族的域名（如 API `tiesitapi.x.com` ↔ Web `tiesit.x.com`），探不到就在候选表标「Web 地址待确认」让用户在选项里补
-    - 每个候选附：登录 flow（按 9a 对该环境的 SSO 开关判定）、验证码开关（`VITE_APP_CAPTCHA_ENABLE` / `VUE_APP_CAPTCHA_ENABLE`，开 → fixture 的 `extraLoginSteps` 需实现，汇总里列为待补）、租户开关（`VITE_APP_TENANT_ENABLE`）、`curl -sI -m 3` 可达性（通 → 可达；不通 → 冒烟前需先起 / 需网络）
+    - 每个候选附：登录 flow（按 9a 对该环境的 SSO 开关判定）、验证码开关（`VITE_APP_CAPTCHA_ENABLE` / `VUE_APP_CAPTCHA_ENABLE`，开 → fixture 的 `extraLoginSteps` 需实现，汇总里列为待补）、租户开关（引 B14 结论，不在这里重判）、`curl -sI -m 3` 可达性（通 → 可达；不通 → 冒烟前需先起 / 需网络）
     - **默认选测试环境**；生产只列出、不推荐
 13. **e2e_root 不问（1.0.1）**：固定独立子目录——已有 `e2e/` 或 `tests/e2e/` 带 package.json → 沿用其目录名，否则 `e2e/`。仍要记录两条给汇总用：前端 `package.json` 的 `engines.node` / 前端 `.nvmrc` / `node-sass@4`、`webpack@4` 这类 Node 14 时代依赖 → 「前端锁 Node <18」提示；根 `.nvmrc` 指向 <18 → 提示用户别在根 `nvm use` 后跑 E2E（独立子目录由 `pree2e` 守卫 + `<R>/.nvmrc` 兜底）
+14. **★ 多租户判定（1.1.0，决定角色是否带 tenant、env 是否生成 `E2E_*_TENANT` 行、`project.multi_tenant`）**：三处取证——① 前端各 `.env*` 的 `VITE_APP_TENANT_ENABLE`（目标环境 profile 没覆盖就取 `.env` 基础层的值，构建继承）；② 后端 `application*.yaml` 的租户开关（芋道系 `yudao.tenant.enable`；其他框架找 `tenant.enable` / `tenant.enabled`）；③ 登录页源码有无租户 / 企业名称字段（`tenantEnable` / `tenantName` / `v-if="tenantEnable"`；flow=sso 看**门户**表单）。裁决：前端 true **或** 后端 true → 多租户（`project.multi_tenant: true`）；两者都 false 且登录页无租户字段 → 单租户（`false`）；前后端矛盾（如前端 false 后端 true）→ **以目标环境前端构建值为准**（登录页渲不渲染租户字段由前端决定，fixture 填不填看它），Step 2 加一题让用户确认；探不到任何开关 → 按登录页有无租户字段判，都没有按单租户。**落到 Step 3**：多租户 → `login.fields.tenant` 填定位器、`login.tenant: "${E2E_<DB>_TENANT}"`、env 两组凭据各带 `E2E_<DB>_TENANT=` 行、`db_verify.notes` 写「多租户表强制 tenant_id」；单租户 → `login.fields.tenant` 留空（fixture 的 `TENANT_INPUT=''` 自动跳过）、`login.tenant` 留空、env 删掉 `<tenant.line.*>` 占位行、`db_verify.notes` 不写租户段
 
 ## Step 2 — AskUserQuestion（单次最多 4 题，探测明确的不问）
 
@@ -72,9 +73,9 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
 3. **backend.repo_path**：探测到的候选（**已换算成相对 frontend.root**，见 B8）/ 「无后端仓库（REQ-only）」
 4. **★ 目标环境**：选项**直接取 B12 的候选表**——「测试环境（SIT）（推荐）」放第一项、默认；「本地」；探到的其他环境；Web 地址待确认的在 description 注明「选后请在备注补 Web 入口」。每个选项的 description 写：Web 入口 + API + SSO / 验证码 / 租户开关 + 可达性。选定后 `login.url` = 该环境 Web 入口（+ 登录路由）、`health_check.url` = Web 入口、`backend.api_prefix` = 该环境 API 前缀；`login.flow` 跟所选环境的 SSO 开关走，不是跟仓库里有没有 SSO 代码走
 
-**第二批（最多 4 题；5 / 6 / 8 每次都问，7 仅 sso 或有疑点时问）**：
-5. **角色不问**（1.0.1）：默认单角色 `DEFAULT`（`login.accounts: []`），`.env.e2e.local` 生成一组 `E2E_TENANT / E2E_USERNAME / E2E_PASSWORD` + 「加角色」三步说明。多租户 / 多账号项目由用户后续手动维护（有的项目要多租户互测、有的是单租户多账号，init 不替用户猜）；汇总里写明「至少要填这一个角色的凭据才能冒烟」
-6. **★ DB 目标库**：固定两个选项「测试环境库（推荐）」/「预发布环境库」，**库名来自 B11 的探测、不让用户填**（description 直接写探测到的库名，host 打码）；只探到一个库且没有预发布库线索时，预发布选项的 description 写「未探到预发布库，选 Other 填库名」。选定 → `db_verify.default` = `test` / `preprod`。**不再问「开不开」**——默认开，不可达时自动退化 API-only
+**第二批（最多 4 题；5 / 6 / 8 每次都问，7 仅 sso 或有疑点时问；B14 前后端矛盾时加一题「多租户判定」）**：
+5. **角色不问**（1.0.1；1.1.0 起凭据按库分套）：默认单角色 `DEFAULT`（`login.accounts: []`），`.env.e2e.local` 按 B11 探到的库**各生成一组**凭据——`E2E_TEST_USERNAME` / `E2E_TEST_PASSWORD`，探到预发布库再加 `E2E_PREPROD_*` 一组（没探到就删掉 PREPROD 组）；多租户项目（B14）两组各带 `E2E_<DB>_TENANT` 行，单租户没有。config 的 `login.tenant / username / password / storage_state` 一律写 `<DB>` 形态（`${E2E_<DB>_USERNAME}`、`.auth/<DB>/storage_state.json`），`fixtures/roles.ts` 运行期按 `E2E_DB_DATABASE`（默认 `db_verify.default`）替换。多角色由用户后续手动维护；汇总里写明「至少填默认库那一组的凭据才能冒烟」
+6. **★ DB 目标库**：固定两个选项「测试环境库（推荐）」/「预发布环境库」，**库名来自 B11 的探测、不让用户填**（description 直接写探测到的库名，host 打码；再补一句「选定后默认用这个库那组登录凭据」）；只探到一个库且没有预发布库线索时，预发布选项的 description 写「未探到预发布库，选 Other 填库名」。选定 → `db_verify.default` = `test` / `preprod`，**同时决定 `<DB>` 的默认替换值与默认用哪一组登录凭据**。**不再问「开不开」**——默认开，不可达时自动退化 API-only
 7. **★ 登录链路确认**（`flow=sso` **必问**；`local` 探测有疑点时才问）：把 9c 链路表**原文贴进 question**（入口 → 门户 → 表单字段 / 按钮 / 必做步骤 → 回调页 → 进系统），让用户逐节点核对。选项：「按探测结果生成（推荐）」/「门户字段我手动补」（门户不在同仓、字段探不到时）/「链路有误，我在备注里纠正」（选了就按备注改 config 再生成）。**不要跳过这题直接生成**：sso fixture 有五个节点，探错一处冒烟必挂，而用户看一眼链路只要十秒
 8. **★ e2e 目录是否入库**：默认「暂不入库（调试阶段）」→ Step 3 把 `<e2e_root>/` 写进 git 根的 `.git/info/exclude`（**本地忽略，不改仓库的 .gitignore、不产生任何待提交改动**）；选「入库」→ 只按 Step 3 生成 `<R>/.gitignore`，git 根不动
 
@@ -84,7 +85,7 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
 
 **已存在文件的处理**：跳过并在汇总里说明「已存在，未改动」；Step 1 B7 标记「不达标」的在汇总里给出具体补丁（缺 `@playwright/test` / `@types/node` / `typescript` → `cd <R> && npm i -D @playwright/test@<PW_VER> @types/node@<Node 主版本> typescript`；旧 config 缺 `E2E_CHROMIUM_EXECUTABLE` / `moduleProjects` → 建议备份后按模板重生成，不要静默沿用）。
 
-1. **`<R>/.claude/playwright-test.config.yaml`**（核心产物，在 e2e_root 下，两种布局都是；`<R>` 为 `.` 时即项目根 `.claude/`。已有且达标则跳过）：以插件 `references/config-defaults.yaml` 为模板，填入 Step 1/2 确认的值：`project.e2e_root` 填 `.`（config 就在 e2e_root 里）、`pkg_manager`（子目录布局固定 npm）、`ui_lib`；`frontend.root` / `views_root` **相对 `<R>`**（根布局同仓为 `.`；子目录布局下被测前端是兄弟目录，用 `node -e "console.log(require('path').relative('<R>', '<frontend.root>'))"` 换算成 `../<前端>`）、`test_dir` / `fixtures_auth` / `fixtures_session`（相对 e2e_root）；`login.flow` + `login.*`（含 `fields.tenant`、`token_keys`、**`accounts[]`**——1.0.1 不问角色，默认留空 `[]`（= 单角色 `DEFAULT`，沿用 `username` / `password` / `storage_state`，env 变量 `E2E_TENANT` / `E2E_USERNAME` / `E2E_PASSWORD`），注释保留两项示例供用户手动加；flow=sso 时再填 `login.sso.*` 五项——`portal_host` / `portal_ui_lib` / `pre_submit` / `callback_path` / `callback_action` / `error_toast`，探不到的留空并在汇总列为待补）；`backend.*`（`repo_path` 用 B8 换算后的相对 frontend.root 路径）；`db_verify.*`（`enabled: true`、`database.test` / `preprod` 填库名、`default` 按 Step 2 Q6、`helper` = `<test_dir>/fixtures/db.ts`、`cred_source` 只写「在 .env.e2e.local」的指引）；`health_check.url`；**`traps_extra` 写入本次探测到的项目专属陷阱**（UI 库定位器特点、路由模式、多租户、微前端、SSO 链路、门户验证码、scheme、Node 版本要求、执行位置、MCP 布局等）。敏感值（`login.*` 的 username / password / tenant）一律写 `${ENV_NAME}` 引用，不写明文；**DB 连接串 / 口令不进 config**；SSO 跳转参数里的 clientSecret 不进任何文件
+1. **`<R>/.claude/playwright-test.config.yaml`**（核心产物，在 e2e_root 下，两种布局都是；`<R>` 为 `.` 时即项目根 `.claude/`。已有且达标则跳过）：以插件 `references/config-defaults.yaml` 为模板，填入 Step 1/2 确认的值：`project.e2e_root` 填 `.`（config 就在 e2e_root 里）、`pkg_manager`（子目录布局固定 npm）、`ui_lib`、**`multi_tenant`（B14 结论）**；`frontend.root` / `views_root` **相对 `<R>`**（根布局同仓为 `.`；子目录布局下被测前端是兄弟目录，用 `node -e "console.log(require('path').relative('<R>', '<frontend.root>'))"` 换算成 `../<前端>`）、`test_dir` / `fixtures_auth` / `fixtures_session`（相对 e2e_root）；`login.flow` + `login.*`（含 `fields.tenant`——**多租户填定位器、单租户留空 `""`**、`token_keys`、**`accounts[]`**——1.0.1 不问角色，默认留空 `[]`（= 单角色 `DEFAULT`，沿用 `username` / `password` / `storage_state`）；**1.1.0 凭据按库分套**：`login.tenant`（多租户）/ `username` / `password` 一律写 `${E2E_<DB>_…}`，`storage_state` 写 `.auth/<DB>/storage_state.json`，`<DB>` 由 `fixtures/roles.ts` 运行期按 `E2E_DB_DATABASE`（默认 `db_verify.default`）替换；accounts 注释保留两项带 `<DB>` 的示例供用户手动加；flow=sso 时再填 `login.sso.*` 五项——`portal_host` / `portal_ui_lib` / `pre_submit` / `callback_path` / `callback_action` / `error_toast`，探不到的留空并在汇总列为待补）；`backend.*`（`repo_path` 用 B8 换算后的相对 frontend.root 路径）；`db_verify.*`（`enabled: true`、`database.test` / `preprod` 填库名、`default` 按 Step 2 Q6、`helper` = `<test_dir>/fixtures/db.ts`、`cred_source` 只写「在 .env.e2e.local」的指引、`notes` 多租户时写「多租户表强制 tenant_id」）；`health_check.url`；**`traps_extra` 写入本次探测到的项目专属陷阱**（UI 库定位器特点、路由模式、多租户、微前端、SSO 链路、门户验证码、scheme、Node 版本要求、执行位置、MCP 布局等）。敏感值（`login.*` 的 username / password / tenant）一律写 `${ENV_NAME}` 引用，不写明文；**DB 连接串 / 口令不进 config**；SSO 跳转参数里的 clientSecret 不进任何文件
    - **旧版迁移（B10 记了「可迁移」时）**：把项目根 `.claude/playwright-test.config.yaml` 移到 `<R>/.claude/`，`e2e_root` 改 `.`，`frontend.root` / `views_root` 按上面的 `path.relative` 改成 `../<前端>`（`backend.repo_path` 相对 frontend.root、`test_dir` / `fixtures_auth` / `storage_state` 相对 e2e_root，均不变），项目根那份删除——根目录从此不留任何 E2E 文件
 
 2. **★ 独立子目录布局（e2e_root ≠ "."）——根目录 package.json / .gitignore 一律不动**，在 `<R>/` 下生成：
@@ -109,13 +110,13 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
      ```
      （编辑器类型提示 + `npx tsc --noEmit` 直接可用；参数与流水线「代码三轮检查」的 tsc 命令一致、非 strict，避免代理生成的 spec 满屏红）
    - **`<R>/playwright.config.ts`**：按插件 `references/playwright-config-template.ts` 生成，替换 `<test_dir>`（填 config 值）、`<base_url>`（取 `login.url` 的 origin）。1.0.0 起模板**不再有 `<login.storage_state>`**——登录态由 `fixtures/session.ts` 按角色注入，config 不全局注入
-   - **`<R>/.env.e2e.local`**：按插件 `references/env-local-template.env` 生成（占位符：`<base_url>` / `<login.url>` / `<pw_ver>` / `<rev>` / `<browser.note>`；登录段固定生成默认角色 `DEFAULT` 的三行 `E2E_TENANT=` / `E2E_USERNAME=` / `E2E_PASSWORD=`（非多租户项目删掉 `E2E_TENANT=` 行；**值留空由用户填**）+ 「加角色」三步说明（1.0.1 不问角色，多租户 / 多账号由用户后续手动维护））。**DB 段由 init 从 Step 1 B11 探到的后端 yaml 预填**（1.0.0，用户裁决，凭据只落这个文件）：`<db.url.test>` = 测试库 jdbc url 原文、`<db.url.preprod>` = 把测试库 url 的库名换成预发布库名（没有预发布库则与测试库相同）、`<db.user>` / `<db.pass>` = yaml 原值；`E2E_DB_DATABASE=` 留空。文件已 gitignore，汇总里只说「已预填」，不复述任何值
+   - **`<R>/.env.e2e.local`**：按插件 `references/env-local-template.env` 生成（占位符：`<base_url>` / `<login.url>` / `<pw_ver>` / `<rev>` / `<browser.note>` / `<tenant.line.test>` / `<tenant.line.preprod>`）。**登录段按库分两组**（1.1.0）：测试库组 `E2E_TEST_USERNAME=` / `E2E_TEST_PASSWORD=`、预发布库组 `E2E_PREPROD_USERNAME=` / `E2E_PREPROD_PASSWORD=`（B11 没探到预发布库就删掉 PREPROD 整段）；`<tenant.line.test>` / `<tenant.line.preprod>` 多租户项目（B14）替换为 `E2E_TEST_TENANT=` / `E2E_PREPROD_TENANT=` 各一行、单租户项目删掉该行；**值留空由用户填**；「加角色」三步说明照模板（1.0.1 不问角色，多租户 / 多账号由用户后续手动维护）。**DB 段由 init 从 Step 1 B11 探到的后端 yaml 预填**（1.0.0，用户裁决，凭据只落这个文件）：`<db.url.test>` = 测试库 jdbc url 原文、`<db.url.preprod>` = 把测试库 url 的库名换成预发布库名（没有预发布库则与测试库相同）、`<db.user>` / `<db.pass>` = yaml 原值；`E2E_DB_DATABASE=` 留空。文件已 gitignore，汇总里只说「已预填」，不复述任何值
    - **登录 fixture 与 spec**：`frontend.fixtures_auth` 为空且无现成 auth spec → **按 `login.flow` 选模板**生成 `<R>/<test_dir>/fixtures/auth.ts`：
      - `flow=local` → `references/auth-fixture-template.ts`（成功判定「离开 /login」）
      - `flow=sso` → `references/auth-fixture-sso-template.ts`（成功判定「回到被测 origin 且离开回调页」）。**不要拿 local 模板改造成 sso，也不要手写判定**：sso 模板的「等门户域 → 清门户 localStorage → pre_submit → 回到 origin 判定 → 回调页操作 → 之后才落盘」六处是有序的，缺一处冒烟必挂；local 模板的「离开 /login」在 sso 链路上 goto 一返回就误判成功
-     - 占位符替换为 config 值；`<e2e_root.from_fixtures>` 填 fixtures 目录到 e2e_root 的相对路径，test_dir 为 `.` 时是 `..`、`tests/e2e` 时是 `../..`；错误提示节点 local 按 `ui_lib`、sso 按 `login.sso.error_toast`（门户 UI 库）；滑块/验证码段留骨架并注明「参照项目内已有实现补全」
-     - login spec 按插件 `references/login-spec-template.ts` 生成 `<R>/<test_dir>/auth/login.spec.ts`（`<fixtures.auth.import>` 填 `../fixtures/auth`、`<fixtures.import>` 填 `../fixtures`；1.0.1 起 spec **运行期经 `fixtures/roles.ts` 取角色清单**，不再生成 `ACCOUNTS`）。**spec 对 flow 不敏感**：成功判定调 fixture 导出的 `isLoginComplete`，init 不要改写判定表达式
-   - **★ 共享会话 fixture（1.0.0 必生成）**：`frontend.fixtures_session` 为空且无现成文件 → 按插件 `references/session-fixture-template.ts` 生成 `<R>/<test_dir>/fixtures/session.ts`：`<e2e_root.from_fixtures>` 同上；`<base_url>` 取 `login.url` 的 origin；1.0.1 起 session.ts **不写死角色**，运行期从 `./roles` 读 config；再按 `references/roles-template.ts` 生成 `<R>/<test_dir>/fixtures/roles.ts`（占位符 `<e2e_root.from_fixtures>` 同上）。业务 spec 从这里导入 `test` / `expect`（整次运行一个浏览器、一角色一窗口、`pages('<ROLE>')` 切角色；角色清单运行期来自 config `login.accounts[]`，为空时只有 `DEFAULT`）
+     - 占位符替换为 config 值：`<e2e_root.from_fixtures>` 填 fixtures 目录到 e2e_root 的相对路径（test_dir 为 `.` 时是 `..`、`tests/e2e` 时是 `../..`）；`<db_verify.default>` 填 config 值（fixture 不传参时默认用哪组凭据）；`<login.storage_state>` 保留字面 `<DB>` 不要替掉（fixture 内按 `E2E_DB_DATABASE` 替换）；`<login.fields.tenant>` 单租户填 `''`；错误提示节点 local 按 `ui_lib`、sso 按 `login.sso.error_toast`（门户 UI 库）；滑块/验证码段留骨架并注明「参照项目内已有实现补全」
+     - login spec 按插件 `references/login-spec-template.ts` 生成 `<R>/<test_dir>/auth/login.spec.ts`（`<fixtures.auth.import>` 填 `../fixtures/auth`、`<fixtures.import>` 填 `../fixtures`；1.0.1 起 spec **运行期经 `fixtures/roles.ts` 取角色清单**，不再生成 `ACCOUNTS`；1.1.0 起用例标题带库名「角色 DEFAULT（库 test）」）。**spec 对 flow 不敏感**：成功判定调 fixture 导出的 `isLoginComplete`，init 不要改写判定表达式
+   - **★ 共享会话 fixture（1.0.0 必生成）**：`frontend.fixtures_session` 为空且无现成文件 → 按插件 `references/session-fixture-template.ts` 生成 `<R>/<test_dir>/fixtures/session.ts`：`<e2e_root.from_fixtures>` 同上；`<base_url>` 取 `login.url` 的 origin；1.0.1 起 session.ts **不写死角色**，运行期从 `./roles` 读 config；再按 `references/roles-template.ts` 生成 `<R>/<test_dir>/fixtures/roles.ts`（占位符 `<e2e_root.from_fixtures>` 同上；1.1.0 起它负责把 config 里的 `<DB>` 按当前目标库替换——`${…}` 内大写拼 env 变量名、路径小写拼目录，并导出 `currentDb()`）。业务 spec 从这里导入 `test` / `expect`（整次运行一个浏览器、一角色一窗口、`pages('<ROLE>')` 切角色；角色清单运行期来自 config `login.accounts[]`，为空时只有 `DEFAULT`）
    - **★ DB 只读助手 + 冒烟 spec（1.0.0 必生成）**：按插件 `references/db-helper-template.ts` 生成 `<R>/<db_verify.helper>`（默认 `<test_dir>/fixtures/db.ts`，`<e2e_root.from_fixtures>` 同上、`<db_verify.default>` 填 config 值）；按 `references/db-spec-template.ts` 生成 `<R>/<test_dir>/auth/db.spec.ts`（`<fixtures.import>` 填 `../fixtures`）
    - **★ 不入库（Step 2 Q8 选「暂不入库」时）**：`<git根>/.git/info/exclude` 不存在则创建、没有 `<e2e_root 相对 git 根>/` 这一行就追加（如 `e2e/`）；**不改仓库的 `.gitignore`**。选「入库」则跳过本条。汇总里写明用的是哪种方式
    - 写完 config 后回填 `frontend.fixtures_auth: <test_dir>/fixtures/auth.ts` 与 `frontend.fixtures_session: <test_dir>/fixtures/session.ts`、`db_verify.helper: <test_dir>/fixtures/db.ts`
@@ -135,11 +136,11 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
    - **安装与验证（无条件执行，不管上面文件是否本次生成）**：
      ```bash
      cd <R> && npm install --no-audit --no-fund     # 慢/失败可加 --registry=https://registry.npmmirror.com
-     cd <R> && npm exec -- playwright test --list   # 必须列出 auth/login.spec.ts（默认一条「角色 DEFAULT」，多角色时每角色一条）+ auth/db.spec.ts；0 tests 或报错即失败，带现场回到本步排查
+     cd <R> && npm exec -- playwright test --list   # 必须列出 auth/login.spec.ts（默认一条「角色 DEFAULT（库 test）」，多角色时每角色一条）+ auth/db.spec.ts；0 tests 或报错即失败，带现场回到本步排查
      ```
      浏览器按 Step 1 A3 判断，不在这里装。`--list` 验证的是「依赖装好、config 与 spec 可编译」，不跑浏览器
 
-3. **项目根布局（e2e_root = "."）**：`.env.e2e.local` 同模板在根（默认角色三行 + 加角色说明 + DB 预填同上）；`.gitignore` 追加缺失项（`.env.e2e.local`、`<test_dir>/.auth/`、`test-results/`、`playwright-report/`、`.playwright-mcp/`、`.playwright-artifacts-*/`、`blob-report/`）；根 package.json devDependencies **只补缺的**：`@playwright/test@<PW_VER>` 锁版本新增；`@types/node` / `typescript` **已存在则不动**（版本以项目为准，别把前端自己的 TS 升级了），缺失才加（`@types/node@<Node 主版本>`、`typescript@^5`）；`mysql2` 缺失才加（`^3`）、`yaml` 缺失才加（`^2`）；`playwright.config.ts` 同一模板生成到根；`tsconfig.json` 无则按上面生成（已有则不动）；fixture（auth / session / roles / db）/ login spec / db.spec 同模板，`<e2e_root.from_fixtures>` / `<e2e_root.from_auth>` 按 test_dir 深度填；**MCP**：同样在 e2e_root（= 项目根）生成 `.mcp.json`，内容与上面完全一致（args 相对 e2e_root、无前缀），不走 user 级注册；同样无条件 `npm install` + `--list` 验证
+3. **项目根布局（e2e_root = "."）**：`.env.e2e.local` 同模板在根（按库两组凭据 + `<tenant.line.*>` 按 B14 + 加角色说明 + DB 预填同上）；`.gitignore` 追加缺失项（`.env.e2e.local`、`<test_dir>/.auth/`、`test-results/`、`playwright-report/`、`.playwright-mcp/`、`.playwright-artifacts-*/`、`blob-report/`）；根 package.json devDependencies **只补缺的**：`@playwright/test@<PW_VER>` 锁版本新增；`@types/node` / `typescript` **已存在则不动**（版本以项目为准，别把前端自己的 TS 升级了），缺失才加（`@types/node@<Node 主版本>`、`typescript@^5`）；`mysql2` 缺失才加（`^3`）、`yaml` 缺失才加（`^2`）；`playwright.config.ts` 同一模板生成到根；`tsconfig.json` 无则按上面生成（已有则不动）；fixture（auth / session / roles / db）/ login spec / db.spec 同模板，`<e2e_root.from_fixtures>` / `<e2e_root.from_auth>` 按 test_dir 深度填；**MCP**：同样在 e2e_root（= 项目根）生成 `.mcp.json`，内容与上面完全一致（args 相对 e2e_root、无前缀），不走 user 级注册；同样无条件 `npm install` + `--list` 验证
 
 ## Step 4 — 冒烟指引（生成完给用户可复制的命令清单）
 
@@ -151,13 +152,16 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
 cd <R>
 export PATH="$HOME/.nvm/versions/node/vX/bin:$PATH"   # 仅当前 Node <18 时需要
 
-# 1. 核对凭据：登录账号自己填（每个角色一组 E2E_<ROLE>_*）；DB 连接 init 已从后端 yaml 预填，只需核对
+# 1. 核对凭据：登录账号自己填——按库分两组（E2E_TEST_* / E2E_PREPROD_*，多角色每组里再按 E2E_<DB>_<ROLE>_*），
+#    至少填默认库（config db_verify.default）那组，要用预发布库时再填另一组；DB 连接 init 已从后端 yaml 预填，只需核对
 vim .env.e2e.local
 
-# 2. 首次登录落盘（每个角色各落一个 .auth/<ROLE>.json）+ DB 连通探测——人类入口，同时就是冒烟
+# 2. 首次登录落盘（每个角色各落一个 .auth/<DB>/<ROLE>.json，默认库）+ DB 连通探测——人类入口，同时就是冒烟
 npm run e2e -- auth --reporter=line
 # 等价的 agent 写法（npm 必须带 --，否则 --reporter 会被 npm 吞掉）
 npm exec -- playwright test auth --reporter=line
+# 切到预发布库那套（账号 / 登录态 / DB 一起切，先填好 E2E_PREPROD_*）：落 .auth/preprod/，业务 spec 用 DB / currentDb() 判当前库
+E2E_DB_DATABASE=preprod npm run e2e -- auth --reporter=line
 # 只测 DB（切预发布库时）：
 E2E_DB_DATABASE=preprod npm exec -- playwright test auth -g DB --reporter=line
 
@@ -166,14 +170,14 @@ npm run e2e -- <模块>
 npm run e2e:report        # HTML 报告在 <R>/playwright-report/
 ```
 
-登录 spec 若挂：先看是不是环境没起（`ERR_CONNECTION_REFUSED` → 前置②）或某角色凭据为空（spec 抛「角色 X 缺少 E2E_X_USERNAME」），再按插件 `known-traps.md`「登录 / 工程环境」两节排查（storageState / 登录弹回 / 滑块 / 租户缺失 / Node 版本 / 在根目录跑）；`db.spec` 若挂看错误里的 host / 库名——多半是本机不在数据库白名单，找运维加白或改用 `.env.e2e.local` 里可达的库；仍不通则把失败现场（`<R>/<test_dir>/auth/test-results/*/error-context.md`）反馈给助手修 fixture，**不要手改 config 之外的插件文件**。
+登录 spec 若挂：先看是不是环境没起（`ERR_CONNECTION_REFUSED` → 前置②）或某角色凭据为空（spec 抛「角色 X 缺少 E2E_TEST_USERNAME」——检查默认库那组填了没；切了 `E2E_DB_DATABASE=preprod` 则检查 PREPROD 组），再按插件 `known-traps.md`「登录 / 工程环境」两节排查（storageState / 登录弹回 / 滑块 / 租户缺失 / Node 版本 / 在根目录跑）；`db.spec` 若挂看错误里的 host / 库名——多半是本机不在数据库白名单，找运维加白或改用 `.env.e2e.local` 里可达的库；仍不通则把失败现场（`<R>/<test_dir>/auth/test-results/*/error-context.md`）反馈给助手修 fixture，**不要手改 config 之外的插件文件**。
 
 ## Step 5 — 汇总报告
 
 - **目录树**：列出本次生成的全部文件及其入库状态（入库 vs 已 ignore），标明根目录留下了什么（独立子目录布局下**不留任何 E2E 文件**：config 与 `.mcp.json` 都在 `<R>/` 下；根布局下两者在项目根 `.claude/` 与根）
 - **★ 入库方式（Step 2 Q8）**：「暂不入库」→ 写明已把 `<e2e_root>/` 加入 git 根 `.git/info/exclude`（`git status` 看不到 e2e 目录，仓库零改动）；「入库」→ 写明只生成了 `<R>/.gitignore`，`.env.e2e.local` / `.auth/` 等已忽略
-- **★ 角色与窗口**：1.0.1 起默认单角色 `DEFAULT`（`login.accounts` 留空），提醒「至少填这一个角色的凭据才能冒烟」；给出**加角色三步**（config `login.accounts` 加项 → `.env.e2e.local` 加 `E2E_<NAME>_*` → `npm run e2e -- auth` 重落登录态；第一项 = 默认角色，非空后 DEFAULT 不再生效，不用重跑 init）。一句话说明运行形态——整次运行一个浏览器进程、一角色一窗口、用例间复用，业务 spec 用 `pages('<ROLE>')` 切角色，多角色联动严格按用例步骤顺序
-- **★ DB（1.0.0）**：目标库（`test` / `preprod` 的库名，host 打码）、`auth/db.spec.ts` 的实测结果（ok / 不可达原因）、切库方式 `E2E_DB_DATABASE=preprod`；连接信息已预填在 `.env.e2e.local`，提醒**不要复制到其他文件**；哪些表是跨租户表（查时传归属租户）若已知则写进 `db_verify.notes`
+- **★ 多租户 / 角色与窗口**：先写 B14 结论——「多租户（前端 `VITE_APP_TENANT_ENABLE=<值>` + 后端 `yudao.tenant.enable=<值>`，登录页有租户字段）」或「单租户（依据…）」→ `project.multi_tenant` 的值与出处。1.0.1 起默认单角色 `DEFAULT`（`login.accounts` 留空），**1.1.0 起凭据按库分两组**（`E2E_TEST_*` / `E2E_PREPROD_*`，登录态 `.auth/test/` / `.auth/preprod/`，`<DB>` 由 roles.ts 运行期替换），提醒「至少填默认库那一组才能冒烟，要用预发布库时再填另一组」；给出**加角色三步**（config `login.accounts` 加项（值带 `<DB>`）→ `.env.e2e.local` 每个库加 `E2E_<DB>_<NAME>_*` → `npm run e2e -- auth` 重落登录态；第一项 = 默认角色，非空后 DEFAULT 不再生效，不用重跑 init）。一句话说明运行形态——整次运行一个浏览器进程、一角色一窗口、用例间复用，业务 spec 用 `pages('<ROLE>')` 切角色、`session.ts` 的 `DB` / `roles.ts` 的 `currentDb()` 取当前库，多角色联动严格按用例步骤顺序
+- **★ DB（1.0.0）**：目标库（`test` / `preprod` 的库名，host 打码）、`auth/db.spec.ts` 的实测结果（ok / 不可达原因）、切库方式 `E2E_DB_DATABASE=preprod`——**账号 / 登录态 / DB 一起切**，切完先 `npm run e2e -- auth` 重落该库的登录态再跑业务；连接信息已预填在 `.env.e2e.local`，提醒**不要复制到其他文件**；哪些表是跨租户表（查时传归属租户）若已知则写进 `db_verify.notes`
 - **怎么进入使用**：`cd <R>` → `npm run e2e -- <模块>`；agent 命令形态 `cd <R> && <PKG> playwright test <test_dir>/<模块>`；Node ≥18 要求与 `pree2e` 守卫
 - **运行产物位置**：`<R>/<test_dir>/<模块>/test-results/`（按模块落盘）、`<R>/playwright-report/`、`<R>/.playwright-mcp/`（MCP 浏览器快照 / console log，server cwd 在 e2e_root）；三者均已 gitignore；Playwright 每次运行开始会清空各 project 的 test-results
 - **跳过了哪些（已存在）/ 不达标项与补丁**（按 Step 3 开头的规则逐条列）
@@ -181,5 +185,5 @@ npm run e2e:report        # HTML 报告在 <R>/playwright-report/
   - `<R>/.mcp.json` 已生成且 e2e_root 下 `test_list` 能列出测试 → 「**从 `<R>` 启动** Claude Code（子目录布局不要从 git 根启动，那里没有 `.mcp.json`），首次批准项目 MCP 后即可用」；`test_list` 失败 → 贴失败输出，核对 `.mcp.json` 的 args 是否为本地 cli + `--config` 且路径相对 e2e_root、`<R>/node_modules/@playwright/test/cli.js` 是否存在；连接失败看日志 `~/Library/Caches/claude-cli-nodejs/<会话目录 slug>/mcp-logs-playwright-test/*.jsonl`（按启动目录分目录，错误原文在里面）
   - 本机存在同名 user 级注册（Step 1 A4）→ 贴 `claude mcp remove playwright-test -s user`，说明「不要留两份；user 级在任何布局下都不推荐」；**不要**再给 `claude mcp add -s user` 命令，也不要换成 `npx @playwright/mcp@latest`（没有 `generator_*` / `planner_*` 工具）
 - **★ 登录链路**（一行写清，flow=sso 时必列）：`login.flow` + 入口 → （门户 → 表单必做步骤 →）回调页 → 进系统；用了哪个 fixture 模板；**待补全项**逐条列（门户不在同仓导致字段探不到 / 门户验证码开但滑块未实现 / `login.sso.*` 留空的项），对应到 config 字段名
-- **新机器剩余手动步骤**（按本次探测逐条列，没有的不列）：装 Node 20（若 Step 3 停在此处）/ 下载浏览器（含镜像命令）/ 填默认角色登录凭据（多角色按「加角色」三步按需加）/ 本机加数据库白名单（db.spec 不可达时）/ 起被测环境 / 跑冒烟 / 补滑块或 SSO 待补全项（见上一条）/ 删除本机同名 user 级 MCP 注册（若有）/ 删除 git 根残留的旧版 `.mcp.json`（子目录布局迁移时，若有）/ 从 e2e_root 启动 Claude Code 并批准项目 MCP / 删掉与 e2e 冲突的根 `.nvmrc`
-- config 三层优先级一句话（会话内覆盖 > 项目 config > 插件默认）；提醒后续调路径直接编辑 `<R>/.claude/playwright-test.config.yaml`，无需重新 init；**换目标环境（dev ↔ sit）时 `login.flow` / `login.sso.*` / `login.fields.*` / `login.url` 要一起改，且 fixture 要换成对应 flow 的模板**（两套定位器不通用）
+- **新机器剩余手动步骤**（按本次探测逐条列，没有的不列）：装 Node 20（若 Step 3 停在此处）/ 下载浏览器（含镜像命令）/ 填默认库那组登录凭据（要用预发布库时再填另一组；多角色按「加角色」三步按需加）/ 本机加数据库白名单（db.spec 不可达时）/ 起被测环境 / 跑冒烟 / 补滑块或 SSO 待补全项（见上一条）/ 删除本机同名 user 级 MCP 注册（若有）/ 删除 git 根残留的旧版 `.mcp.json`（子目录布局迁移时，若有）/ 从 e2e_root 启动 Claude Code 并批准项目 MCP / 删掉与 e2e 冲突的根 `.nvmrc`
+- config 三层优先级一句话（会话内覆盖 > 项目 config > 插件默认）；提醒后续调路径直接编辑 `<R>/.claude/playwright-test.config.yaml`，无需重新 init；**换目标环境（dev ↔ sit）时 `login.flow` / `login.sso.*` / `login.fields.*` / `login.url` 要一起改，且 fixture 要换成对应 flow 的模板**（两套定位器不通用）；**换目标库只改 `E2E_DB_DATABASE`（或 config `db_verify.default`），不用动 config 其他字段**（`<DB>` 运行期替换）

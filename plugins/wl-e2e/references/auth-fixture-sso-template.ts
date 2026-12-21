@@ -42,8 +42,7 @@ import type { Page } from '@playwright/test'
 /** 从 fixtures/ 目录到 e2e_root 的相对路径（init 按 test_dir 深度填：test_dir="." → '..'；tests/e2e → '../..'） */
 const E2E_ROOT = path.resolve(__dirname, '<e2e_root.from_fixtures>')
 
-/** 登录态存储文件（config: login.storage_state，相对 e2e_root；确保所在目录已 gitignore） */
-export const STORAGE_STATE_PATH = path.resolve(E2E_ROOT, '<login.storage_state>')
+/** 登录态存储文件 STORAGE_STATE_PATH 在 loadLocalEnv() 之后定义（1.1.0 路径含 <DB>，按 E2E_DB_DATABASE 替换），见下方「目标库」段 */
 
 /** 本地凭据文件（config 中 ${E2E_*} 的实值所在；e2e_root/.env.e2e.local，已 gitignore） */
 const LOCAL_ENV_FILE = path.join(E2E_ROOT, '.env.e2e.local')
@@ -113,6 +112,15 @@ const ERROR_TOAST_SELECTOR = '<login.sso.error_toast>'
 /** 登录成功后 localStorage 应出现的 token key（config: login.token_keys；空数组 = 不断言） */
 export const TOKEN_KEYS: string[] = <login.token_keys>
 
+/* ---------- 目标库（1.1.0）：不传参时默认用哪组凭据、登录态落哪个目录；login.spec 按角色显式传参时不走这里 ---------- */
+
+/** 当前目标库（config: db_verify.default；运行期 E2E_DB_DATABASE 覆盖）→ 小写拼路径、大写拼 env 变量名 */
+const DB = (process.env.E2E_DB_DATABASE || '<db_verify.default>').trim().toLowerCase()
+const DB_ENV = DB.toUpperCase()
+
+/** 登录态存储文件（config: login.storage_state，相对 e2e_root；`<DB>` 已替换为当前库；确保所在目录已 gitignore） */
+export const STORAGE_STATE_PATH = path.resolve(E2E_ROOT, '<login.storage_state>'.replace(/<DB>/g, DB))
+
 /* ---------- 成功判定（login spec 与本 fixture 共用，避免两边判定不一致） ---------- */
 
 /** 登录完成 = URL 回到被测前端 origin（离开门户），且回调页（若有）已操作完、URL 离开 callback_path。
@@ -126,9 +134,9 @@ export function isLoginComplete(url: URL): boolean {
 
 export async function login(page: Page, opts: LoginOptions = {}): Promise<void> {
   const {
-    tenant = process.env.E2E_TENANT || '',
-    username = process.env.E2E_USERNAME || (() => { throw new Error('缺少 E2E_USERNAME（检查 e2e_root 下 .env.e2e.local）') })(),
-    password = process.env.E2E_PASSWORD || (() => { throw new Error('缺少 E2E_PASSWORD（检查 e2e_root 下 .env.e2e.local）') })(),
+    tenant = process.env[`E2E_${DB_ENV}_TENANT`] || '',
+    username = process.env[`E2E_${DB_ENV}_USERNAME`] || (() => { throw new Error(`缺少 E2E_${DB_ENV}_USERNAME（检查 e2e_root 下 .env.e2e.local 的「${DB}」那组）`) })(),
+    password = process.env[`E2E_${DB_ENV}_PASSWORD`] || (() => { throw new Error(`缺少 E2E_${DB_ENV}_PASSWORD（检查 e2e_root 下 .env.e2e.local 的「${DB}」那组）`) })(),
     saveState = true,
     storagePath = STORAGE_STATE_PATH,
     maxRetries = 5
@@ -150,7 +158,7 @@ export async function login(page: Page, opts: LoginOptions = {}): Promise<void> 
   if (TENANT_INPUT) {
     const tenantInput = page.locator(TENANT_INPUT)
     if ((await tenantInput.count()) > 0) {
-      if (!tenant) throw new Error('门户登录页要求租户/企业名称但缺少 E2E_TENANT')
+      if (!tenant) throw new Error(`门户登录页要求租户/企业名称但缺少 E2E_${DB_ENV}_TENANT`)
       await tenantInput.fill(tenant)
     }
   }
@@ -172,7 +180,7 @@ export async function login(page: Page, opts: LoginOptions = {}): Promise<void> 
   const winner = await Promise.race([backToApp, errorToast])
   if (winner === 'error') {
     const text = await page.locator(ERROR_TOAST_SELECTOR).first().innerText()
-    throw new Error(`登录失败：门户提示「${text}」（检查 E2E_TENANT / E2E_USERNAME / E2E_PASSWORD）`)
+    throw new Error(`登录失败：门户提示「${text}」（检查 E2E_${DB_ENV}_TENANT / E2E_${DB_ENV}_USERNAME / E2E_${DB_ENV}_PASSWORD，即 .env.e2e.local 的「${DB}」那组）`)
   }
 
   // 6. 回调页（若有）：执行 callback_action 后等 URL 离开 callback_path

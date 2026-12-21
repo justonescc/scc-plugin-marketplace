@@ -52,12 +52,15 @@ function loadLocalEnv(file = LOCAL_ENV_FILE): void {
 }
 loadLocalEnv()
 
-/* ---------- 角色清单（运行期从 config 读取，1.0.1：加角色不用重跑 init） ---------- */
+/* ---------- 角色清单（运行期从 config 读取，1.0.1：加角色不用重跑 init；1.1.0：登录态路径按目标库分 .auth/<db>/，roles.ts 已替换 <DB>） ---------- */
 
-const { roles: ROLE_DEFS, defaultRole } = loadRoles()
-/** 键 = 角色 name；值 = 该角色登录态文件绝对路径。accounts 为空时只有 DEFAULT 一个角色 */
+const { roles: ROLE_DEFS, defaultRole, db: ACTIVE_DB } = loadRoles()
+/** 键 = 角色 name；值 = 该角色登录态文件绝对路径（已含当前库目录）。accounts 为空时只有 DEFAULT 一个角色 */
 export const ROLES: Record<string, string> = Object.fromEntries(ROLE_DEFS.map((r) => [r.name, r.storageState]))
 export type Role = string
+
+/** 本次运行的目标库（`E2E_DB_DATABASE`，留空 = config db_verify.default）：登录态与 DB 直查都对准它 */
+export const DB = ACTIVE_DB
 
 /** 默认角色（config login.accounts[0].name；为空时为 DEFAULT）：`page` fixture 给的就是它的窗口 */
 export const DEFAULT_ROLE: Role = defaultRole

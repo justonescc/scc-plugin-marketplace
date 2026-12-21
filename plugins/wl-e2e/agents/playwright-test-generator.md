@@ -68,7 +68,9 @@ Keep `<e2e_root>/<frontend.test_dir>/<module>/test.cases.md` in sync with the pl
   `generator_setup_page` again for each case.
 - **Login state**: `generator_setup_page` opens a fresh context without the saved login state. Right
   after it, if the page is the login page, call `browser_set_storage_state` with the **file path**
-  `<e2e_root>/<login.storage_state>` (path only, never the file contents), then `browser_navigate` to
+  `<e2e_root>/<login.storage_state>` (path only, never the file contents; 1.1.0: the path may contain
+  `<DB>` — replace it with the current target db: `E2E_DB_DATABASE`, or `db_verify.default` when unset,
+  → `test` / `preprod`; `fixtures/session.ts` exports the resolved `DB`), then `browser_navigate` to
   the target URL. **Never type the password with `browser_type`** (credentials must not enter
   tool-call arguments). If the file is missing or stale (bounced back to login), stop and ask the main
   session to refresh it (`cd <e2e_root> && <PKG> playwright test <test_dir>/auth`) — you have no shell
