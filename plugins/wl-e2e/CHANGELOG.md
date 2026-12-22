@@ -2,7 +2,7 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
-## [1.1.1] — 2026-12-22 追加（描述精简 + 文档修正，未升版本号）
+## [1.1.2] — 2026-12-22（描述精简 + 文档修正）
 
 来源：盘点插件目录时发现 `plugin.json` 的 description 已膨胀到 854 字——每版追加的规则都往里塞（`roles.ts` 读取方式、`<DB>` 占位符、env 变量名、`.mcp.json` 位置、Excel 12 列表头、带日期的追加说明），这些都是实现细节，在 `SKILL.md` / `init.md` / 本文件里已有完整版本，而 description 每次会话都进系统提示；`marketplace.json` 的描述还带着 `v1.1.1:` 版本前缀与「前端锁 Node 14」这类过时表述。
 
@@ -15,7 +15,7 @@
 ### 已验证
 
 - 两份 JSON 可解析；`claude plugin validate` 通过（警告均为既有项：`author` 缺失、无 LICENSE、无 icon、3 个 `.DS_Store` 未跟踪且已 ignore，与本次无关）。
-- 已安装副本在 `cache/scc-plugin-marketplace/wl-e2e/1.1.1`（commit d1d9fed），**源码改动要 commit 后 `claude plugin update wl-e2e` 才会生效**。
+- **为什么升版本号**：`claude plugin update wl-e2e` 按 `version` 字符串判断，不升版本号时回「already at the latest version (1.1.1)」、缓存不刷新（实测：改完 commit + push 后缓存仍停在 d1d9fed）。1.1.1 的两次「同日追加不升版本号」之所以生效，是因为它们随 d1d9fed 升 1.1.1 时一并带入缓存。**此后凡要让已安装副本拿到的改动，都必须升版本号**（或卸载重装）。
 
 ## [1.1.1] — 2026-12-21（同日追加规则，用户裁决）
 
