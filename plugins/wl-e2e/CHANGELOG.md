@@ -2,6 +2,16 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
+## [1.2.2] — 2026-12-22（增量轮次：重新对比 PRD 一律原地合并进同一份 plan / cases）
+
+来源：铁建投第二轮「补充 6 份 PRD」时，用户原话是「只补文档」，代理理解成另写一份补充材料——`test.cases.md` 另开「## 补充用例」章节 + 6 张子表，`test.plan.md` 映射表停在 27 行、只给 Coverage Matrix 加了 6 行，执行准备里写着「按 test.cases.md 第二节生成」，第一轮标的 LINK-02 / 05 / 07 N/A 后来被 XT-05 / 04 / 06 覆盖却没收回。根因：插件只对 `linkage.map.md` 有「增量更新」规则（Pre-flight 6），对 plan / cases 没有任何"新一轮必须原地合并"的约束。用户裁决：**不管几次检查需求都要汇总在一起**。
+
+### 变更
+
+- **SKILL 新增「增量轮次」节（强制）**：触发词「重新对比 PRD / 又补了 N 份 / PRD 改了 / 再检查一遍需求」，**「只补文档」也走本规则**。六步：全量 diff（新增 / 变更 / 废弃 REQ + LINK）→ 同一张表原地合并（续编号追加行、变更就地改并标 ⬜ 待重跑、废弃保留标 ⛔ 并从 spec 移除）→ 头部「轮次记录」表加一行 → Coverage Matrix 原地收口（覆盖早先 N/A）→ xlsx 全量重生成 + 标题校验 → 完成判据（cases 主表行数 == plan 映射表行数 == xlsx 行数，每个编号进 Matrix，spec 标题逐字一致）。禁止另开补充章节 / 子表 / 平行文件、只更新 Matrix 不补映射表。模式选择表「测试」加第 ④ 分支；Pre-flight 6 加指引；Common Mistakes / Red Flags 同步。
+- **planner agent** 同步「Incremental rounds (mandatory)」段。
+- 铁建投项目 config `rules_extra` 加 **R5**；两份文档已按本规则合并：`test.cases.md` 变为唯一主表 73 行（行内容零丢失）+ 轮次记录；`test.plan.md` 映射表补齐 46 行（标题取自 cases.md、难度 / 依赖以「—」占位）+ 轮次记录 + Coverage Matrix 收口（LINK-02 → XT-05、LINK-05 → XT-04、LINK-07 → XT-06、跨租户越权 → DB-02 / XT-02）。
+
 ## [1.2.1] — 2026-12-22（用例标题三段式，标题唯一真源 cases.md）
 
 来源：铁建投 73 条用例标题**中位 9 字、29 条 ≤8 字**（`项目审核` / `项目开始` / `去投标代入` 只有名词没有场景）；旧规则只写「简洁说明功能」，planner 更只有一句 "Clear, descriptive title"，无结构约束。同时发现标题漂移：spec 的 `test()` 标题带括号细节（`TC-04 项目审核（UI 按钮）`）而 cases.md 是短版，plan 总表 13 处与 cases.md 不一致。用户在三个方案（A 三段式 / B 全路径含中心 / C 行为句）中选 **A**，第三段场景或预期均可、长度不限。
