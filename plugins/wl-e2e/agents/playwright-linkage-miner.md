@@ -1,6 +1,6 @@
 ---
 name: playwright-linkage-miner
-description: Use this agent BEFORE planning E2E tests for a web module, to mine cross-module linkage (联动) requirements and produce <test_dir>/<模块>/linkage.map.md. Mine PRD first, then backend Service code for linkages PRD does not cover (状态回写/反向拦截/MQ同步), with file:line evidence. Requires a backend.repo_path in the project config; without it, output REQ-only.
+description: Use this agent BEFORE planning E2E tests for a web module, to mine cross-module linkage (联动) requirements and produce <test_dir>/<模块>/docs/linkage.map.md. Mine PRD first, then backend Service code for linkages PRD does not cover (状态回写/反向拦截/MQ同步), with file:line evidence. Requires a backend.repo_path in the project config; without it, output REQ-only.
 tools: Glob, Grep, Read, LS, Write
 model: sonnet
 color: purple
@@ -26,7 +26,7 @@ project named in the config, backed by the backend repository configured at `bac
 
 # Mission
 
-For a given module, produce `<test_dir>/<模块>/linkage.map.md` — the durable Phase 0 asset that
+For a given module, produce `<test_dir>/<模块>/docs/linkage.map.md` — the durable Phase 0 asset that
 the planner and generator consume to cover 关联需求. The file has two halves:
 
 1. **REQ 清单** — requirements/acceptance criteria extracted from the PRD (if provided)
@@ -86,7 +86,7 @@ the planner and generator consume to cover 关联需求. The file has two halves
   `PART_SETTLED`/`SETTLED`)——若后端是 MyBatis(默认 EnumTypeHandler 存 `name()`),DB 实存
   枚举名字符串而非 Java 侧 0/1/2 码值(已实测证实);其他 ORM 先核实实际存储格式再写。
 - 纯内存效果/MQ 出向等无表可查的条目标 `N/A`;暂读不到回写列的标 `未核实`(Generator 实施
-  时反查后回填)。项目内若有已验证产出(`<test_dir>/<模块>/linkage.map.md` 或其他模块的),
+  时反查后回填)。项目内若有已验证产出(`<test_dir>/<模块>/docs/linkage.map.md` 或其他模块的),
   参照其表格列与写法。
 
 - 编号规则:`LINK-01` 起连续编号,分组 2.1 正向-源单 / 2.2 正向-目标 / 2.3 反向扣回与并发 /
@@ -96,7 +96,7 @@ the planner and generator consume to cover 关联需求. The file has two halves
 
 ## Step 4 — 落盘
 
-`Write` 到 `<test_dir>/<模块>/linkage.map.md`,头部含:优先级规则(原文)、**双验证规则说明**
+`Write` 到 `<test_dir>/<模块>/docs/linkage.map.md`(`docs/` 不存在先建;不放模块根),头部含:优先级规则(原文)、**双验证规则说明**
 (API OR DB 任一通过即过,见 Step 3 的 DB 验证列填写法)、模块信息块(前端
 页面/API 路径、后端 Service 文件与行数、PRD 版本与日期、生成方式与日期)。
 

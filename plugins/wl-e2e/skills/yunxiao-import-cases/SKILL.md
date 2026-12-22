@@ -32,7 +32,7 @@ python3 <skill>/scripts/manage_cases.py --list-repos
 - **删除（remove）**：按 test.cases 字段找到已有用例，删除
 
 ### 步骤 3：让用户指定 xlsx 路径
-用 AskUserQuestion 问 xlsx 绝对路径（默认可提示 `e2e/erp-tender/test.cases.yunxiao.xlsx` 让用户确认或修改）。确认文件存在、表头 12 列、编号唯一。
+用 AskUserQuestion 问 xlsx 绝对路径（默认可提示 `e2e/<模块>/docs/test.cases.yunxiao.xlsx`——1.2.0 起设计资产在模块的 `docs/` 子目录，如 `e2e/erp-tender/docs/test.cases.yunxiao.xlsx`——让用户确认或修改）。确认文件存在、表头 12 列、编号唯一。
 
 ### 步骤 4：dry-run（只读预演）
 ```bash

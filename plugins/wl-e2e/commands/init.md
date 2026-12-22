@@ -1,5 +1,5 @@
 ---
-description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本机环境 → 决定 e2e_root（项目根或独立子目录）→ 在 e2e_root 生成 .claude/playwright-test.config.yaml + package.json/playwright.config.ts/.gitignore/.nvmrc/tsconfig.json/.mcp.json + .env.e2e.local 骨架 + 登录 fixture → 安装依赖并验证 → 冒烟指引）。已有文件一律不覆盖；全新电脑（无 Node ≥18 / 无 playwright / 无浏览器 / 无 MCP）每一步都有兜底。
+description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本机环境 → 决定 e2e_root（项目根或独立子目录）→ 在 e2e_root 生成 .claude/playwright-test.config.yaml + package.json/playwright.config.ts/.gitignore/.nvmrc/tsconfig.json/.mcp.json + .env.e2e.local 骨架 + 登录 fixture + README.md（目录说明书）→ 安装依赖并验证 → 冒烟指引）。已有文件一律不覆盖；全新电脑（无 Node ≥18 / 无 playwright / 无浏览器 / 无 MCP）每一步都有兜底。
 ---
 
 按以下步骤为当前项目做 wl-e2e 初始化。**核心原则：绝不覆盖任何已存在的文件；探测优先、拿不准就问；缺什么就给什么，不让用户自己猜。**
@@ -133,6 +133,7 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
      ```
      **为什么落在 e2e_root 而不是 git 根**：Claude Code 启动 MCP 子进程的 cwd = **会话启动目录**，`.mcp.json` 里的相对路径按它解析。0.2.4 及之前把文件放 git 根、args 写 `<R>/node_modules/...`，只有从 git 根启动才对；用户习惯 `cd e2e` 再进 Claude Code 时，Claude Code 会向上读到 git 根的 `.mcp.json` 却以 `e2e/` 为 cwd，拼成 `e2e/e2e/node_modules/...` → `MODULE_NOT_FOUND` → `CONNECTION_CLOSED`，原地反复重进也救不回（实测从 `e2e/` 启动 0/3 成功、从根启动 6/6 成功）。放在 e2e_root 后两种布局 args 完全一致，**用户从 e2e_root 启动 Claude Code 即可用**；根布局下 e2e_root 就是项目根，行为与旧版相同。子目录布局迁移：git 根若残留旧版 `.mcp.json`（args 带子目录前缀）→ 删除，**不要留两份**（Claude Code 会向上合并读到它，在 e2e/ 启动时仍会以错误路径再起一个必败的 server）。
      为什么必须是本地 cli：user 级 `npx playwright run-test-mcp-server` 跟全局 playwright 版本走、从 git 根启动时 cwd 下没有 config：代理的 `browser_*` 必须先 `*_setup_page`（依赖 config 的 project / testDir），没有 config 整条浏览器链路不可用（实测 `browser_navigate` 报 `Must setup test`）；`test_list` / `test_run` 还会把整个仓库其它 `*.spec.ts`（vitest 等）全扫进来报错，且 e2e 本地 `@playwright/test` 与全局 loader 是两份实例，报 `did not expect test.use() to be called here`，**实测 0 tests；加 `--config` 也不行**。唯一可用形态是用 e2e 本地 cli（实测可列出测试）。服务器名必须叫 `playwright-test`（代理的 `tools:` 按 `mcp__playwright-test__*` 引用）；本机若有同名 user 级注册，Step 5 建议删除，不要留两份；首次从 e2e_root 打开 Claude Code 会请求批准该项目 MCP
+   - **★ `<R>/README.md`（1.2.0 必生成；已有不覆盖）**：按插件 `references/README-template.md` 生成——这是 e2e 目录的说明书，解决「init 产出十几个文件、用户不知道哪些要管」的问题：开头就是「你只需要碰这 3 处」（`.env.e2e.local` 填凭据 / `<模块>/docs/` 看计划用例 / `<模块>/reports/` 看结果），其余全是机器用的；随后是逐文件说明表（作用 / 谁维护 / 入库与否）、模块目录布局（`docs/` + `reports/` + spec 在根 + `test-results/`）、常用命令、入库说明。占位符替换：`<project>` 填 config `project.name`；`<date>` 今天；`<version>` 填本插件 `.claude-plugin/plugin.json` 的 version；`<R>` 为 `.` 时整行删掉（命令直接在本目录跑），否则填 e2e_root 目录名；`<入库状态>` / `<入库说明>` 按 Step 2 Q8 二选一——「暂不入库」：状态写「暂不入库（已写入 git 根 `.git/info/exclude`，仓库零改动）」，说明写「本目录已加入 git 根 `.git/info/exclude`，`git status` 看不到；将来要入库只需删掉那一行，敏感文件由本目录 `.gitignore` 挡住」；「入库」：状态写「入库（敏感文件由本目录 .gitignore 挡住）」，说明写「本目录随仓库走；`.env.e2e.local` / `.auth/` / `test-results/` / `playwright-report/` 已忽略；同事 clone 后 `npm install` + 填自己的 `.env.e2e.local` + 从本目录启动 Claude Code」。`<test_dir>` 下已有业务模块目录时在布局段列出（通常 init 时还没有，由 e2e-test-pipeline 之后生成）。**老项目重跑 init 只补 README、不动其他文件**（已有文件一律跳过的总原则不变）
    - **安装与验证（无条件执行，不管上面文件是否本次生成）**：
      ```bash
      cd <R> && npm install --no-audit --no-fund     # 慢/失败可加 --registry=https://registry.npmmirror.com
@@ -140,7 +141,7 @@ description: 初始化 wl-e2e 插件的项目配置（探测项目结构与本�
      ```
      浏览器按 Step 1 A3 判断，不在这里装。`--list` 验证的是「依赖装好、config 与 spec 可编译」，不跑浏览器
 
-3. **项目根布局（e2e_root = "."）**：`.env.e2e.local` 同模板在根（按库两组凭据 + `<tenant.line.*>` 按 B14 + 加角色说明 + DB 预填同上）；`.gitignore` 追加缺失项（`.env.e2e.local`、`<test_dir>/.auth/`、`test-results/`、`playwright-report/`、`.playwright-mcp/`、`.playwright-artifacts-*/`、`blob-report/`）；根 package.json devDependencies **只补缺的**：`@playwright/test@<PW_VER>` 锁版本新增；`@types/node` / `typescript` **已存在则不动**（版本以项目为准，别把前端自己的 TS 升级了），缺失才加（`@types/node@<Node 主版本>`、`typescript@^5`）；`mysql2` 缺失才加（`^3`）、`yaml` 缺失才加（`^2`）；`playwright.config.ts` 同一模板生成到根；`tsconfig.json` 无则按上面生成（已有则不动）；fixture（auth / session / roles / db）/ login spec / db.spec 同模板，`<e2e_root.from_fixtures>` / `<e2e_root.from_auth>` 按 test_dir 深度填；**MCP**：同样在 e2e_root（= 项目根）生成 `.mcp.json`，内容与上面完全一致（args 相对 e2e_root、无前缀），不走 user 级注册；同样无条件 `npm install` + `--list` 验证
+3. **项目根布局（e2e_root = "."）**：`.env.e2e.local` 同模板在根（按库两组凭据 + `<tenant.line.*>` 按 B14 + 加角色说明 + DB 预填同上）；`.gitignore` 追加缺失项（`.env.e2e.local`、`<test_dir>/.auth/`、`test-results/`、`playwright-report/`、`.playwright-mcp/`、`.playwright-artifacts-*/`、`blob-report/`）；根 package.json devDependencies **只补缺的**：`@playwright/test@<PW_VER>` 锁版本新增；`@types/node` / `typescript` **已存在则不动**（版本以项目为准，别把前端自己的 TS 升级了），缺失才加（`@types/node@<Node 主版本>`、`typescript@^5`）；`mysql2` 缺失才加（`^3`）、`yaml` 缺失才加（`^2`）；`playwright.config.ts` 同一模板生成到根；`tsconfig.json` 无则按上面生成（已有则不动）；fixture（auth / session / roles / db）/ login spec / db.spec 同模板，`<e2e_root.from_fixtures>` / `<e2e_root.from_auth>` 按 test_dir 深度填；**MCP**：同样在 e2e_root（= 项目根）生成 `.mcp.json`，内容与上面完全一致（args 相对 e2e_root、无前缀），不走 user 级注册；`README.md` 同模板生成在根（`<R>` 为 `.`，命令段去掉 `cd` 行）；同样无条件 `npm install` + `--list` 验证
 
 ## Step 4 — 冒烟指引（生成完给用户可复制的命令清单）
 
@@ -174,12 +175,12 @@ npm run e2e:report        # HTML 报告在 <R>/playwright-report/
 
 ## Step 5 — 汇总报告
 
-- **目录树**：列出本次生成的全部文件及其入库状态（入库 vs 已 ignore），标明根目录留下了什么（独立子目录布局下**不留任何 E2E 文件**：config 与 `.mcp.json` 都在 `<R>/` 下；根布局下两者在项目根 `.claude/` 与根）
+- **目录树**：已写入 `<R>/README.md`（逐文件作用 / 谁维护 / 入库状态 + 「只需碰 3 处」），对话里只列**本次新生成**与**跳过（已存在）**的文件，不再重复整棵树；标明根目录留下了什么（独立子目录布局下**不留任何 E2E 文件**：config 与 `.mcp.json` 都在 `<R>/` 下；根布局下两者在项目根 `.claude/` 与根）
 - **★ 入库方式（Step 2 Q8）**：「暂不入库」→ 写明已把 `<e2e_root>/` 加入 git 根 `.git/info/exclude`（`git status` 看不到 e2e 目录，仓库零改动）；「入库」→ 写明只生成了 `<R>/.gitignore`，`.env.e2e.local` / `.auth/` 等已忽略
 - **★ 多租户 / 角色与窗口**：先写 B14 结论——「多租户（前端 `VITE_APP_TENANT_ENABLE=<值>` + 后端 `yudao.tenant.enable=<值>`，登录页有租户字段）」或「单租户（依据…）」→ `project.multi_tenant` 的值与出处。1.0.1 起默认单角色 `DEFAULT`（`login.accounts` 留空），**1.1.0 起凭据按库分两组**（`E2E_TEST_*` / `E2E_PREPROD_*`，登录态 `.auth/test/` / `.auth/preprod/`，`<DB>` 由 roles.ts 运行期替换），提醒「至少填默认库那一组才能冒烟，要用预发布库时再填另一组」；给出**加角色三步**（config `login.accounts` 加项（值带 `<DB>`）→ `.env.e2e.local` 每个库加 `E2E_<DB>_<NAME>_*` → `npm run e2e -- auth` 重落登录态；第一项 = 默认角色，非空后 DEFAULT 不再生效，不用重跑 init）。一句话说明运行形态——整次运行一个浏览器进程、一角色一窗口、用例间复用，业务 spec 用 `pages('<ROLE>')` 切角色、`session.ts` 的 `DB` / `roles.ts` 的 `currentDb()` 取当前库，多角色联动严格按用例步骤顺序
 - **★ DB（1.0.0）**：目标库（`test` / `preprod` 的库名，host 打码）、`auth/db.spec.ts` 的实测结果（ok / 不可达原因）、切库方式 `E2E_DB_DATABASE=preprod`——**账号 / 登录态 / DB 一起切**，切完先 `npm run e2e -- auth` 重落该库的登录态再跑业务；连接信息已预填在 `.env.e2e.local`，提醒**不要复制到其他文件**；哪些表是跨租户表（查时传归属租户）若已知则写进 `db_verify.notes`
 - **怎么进入使用**：`cd <R>` → `npm run e2e -- <模块>`；agent 命令形态 `cd <R> && <PKG> playwright test <test_dir>/<模块>`；Node ≥18 要求与 `pree2e` 守卫
-- **运行产物位置**：`<R>/<test_dir>/<模块>/test-results/`（按模块落盘）、`<R>/playwright-report/`、`<R>/.playwright-mcp/`（MCP 浏览器快照 / console log，server cwd 在 e2e_root）；三者均已 gitignore；Playwright 每次运行开始会清空各 project 的 test-results
+- **运行产物位置**：执行报告落 `<R>/<test_dir>/<模块>/reports/<yyyyMMdd-HHmm>-<test|regress>.md`（每次新建不覆盖，随目录入库）；瞬时的 `<R>/<test_dir>/<模块>/test-results/`（按模块落盘）、`<R>/playwright-report/`、`<R>/.playwright-mcp/`（MCP 浏览器快照 / console log，server cwd 在 e2e_root）；瞬时三者均已 gitignore；Playwright 每次运行开始会清空各 project 的 test-results
 - **跳过了哪些（已存在）/ 不达标项与补丁**（按 Step 3 开头的规则逐条列）
 - **★ MCP 状态按 Step 3 实测给动作**（两种布局统一，`.mcp.json` 在 e2e_root；不是看 `claude mcp list` 的 Connected）：
   - `<R>/.mcp.json` 已生成且 e2e_root 下 `test_list` 能列出测试 → 「**从 `<R>` 启动** Claude Code（子目录布局不要从 git 根启动，那里没有 `.mcp.json`），首次批准项目 MCP 后即可用」；`test_list` 失败 → 贴失败输出，核对 `.mcp.json` 的 args 是否为本地 cli + `--config` 且路径相对 e2e_root、`<R>/node_modules/@playwright/test/cli.js` 是否存在；连接失败看日志 `~/Library/Caches/claude-cli-nodejs/<会话目录 slug>/mcp-logs-playwright-test/*.jsonl`（按启动目录分目录，错误原文在里面）

@@ -27,7 +27,7 @@ interactions and validate application behavior. All generated tests use **TypeSc
 
 # Case Index Sync (mandatory)
 
-Keep `<e2e_root>/<frontend.test_dir>/<module>/test.cases.md` in sync with the plan while generating:
+Keep `<e2e_root>/<frontend.test_dir>/<module>/docs/test.cases.md` in sync with the plan while generating:
 - The file uses the 'concise execution sheet' columns: `用例编号 | 用例名称 | 前置条件 | 测试步骤 | 预期结果 | 执行状态`. If it doesn't exist, create it from `test.plan.md` (one row per case, must match the plan one-to-one).
 - After finishing or updating a case's spec, set that row's `执行状态` to `🟡 已生成（待执行）`. Never mark `✅ 通过` from generation alone — pass/fail is written only after the case is actually run.
 - Never drop, merge, or rename rows; if `test.cases.md` and `test.plan.md` diverge, reconcile to the plan before reporting.
@@ -197,11 +197,12 @@ buggy — fix the route leak or the missing `openModule`, do not weaken the rule
   Management", "Order Management") must be placed in a single file. Do NOT create one file per
   test case.
 - File naming: `<category>.spec.ts` (e.g. `product_management.spec.ts`, `order_management.spec.ts`),
-  placed under `<e2e_root>/<test_dir>/<模块>/` (the module directory the plan assigns — where its
-  `test.plan.md` / `linkage.map.md` live; `test_dir` from `frontend.test_dir`, relative to
+  placed under `<e2e_root>/<test_dir>/<模块>/` (the module directory the plan assigns — its design
+  docs live in `<模块>/docs/` as `test.plan.md` / `linkage.map.md`; `test_dir` from `frontend.test_dir`, relative to
   `project.e2e_root`). The template `playwright.config.ts` turns every spec-bearing module
   directory into its own Playwright project with artifacts under `<模块>/test-results/`; specs
-  placed directly under `<test_dir>/` still run via the `root` fallback project.
+  placed directly under `<test_dir>/` still run via the `root` fallback project. Keep spec files at
+  the module root — never move them into `docs/` / `reports/` subdirectories.
 - Group tests inside a single `test.describe('<Category>', () => { ... })` so Playwright collects
   them together.
 
@@ -287,7 +288,7 @@ test.describe('<Category>', () => {
 
 # Cross-module Linkage Cases (形态 C: API 铺因 → UI 触发 → 双验证复查 API OR DB)
 
-When a case's `Covers` cites a `LINK-xx` from `<test_dir>/<模块>/linkage.map.md`, it is a
+When a case's `Covers` cites a `LINK-xx` from `<test_dir>/<模块>/docs/linkage.map.md`, it is a
 cross-module linkage case. UI-only verification is usually impossible (the affected module is
 another page), so use this validated shape (the plugin ships a distilled reference at
 `references/linkage-assert-either.md`; if the project already has a passing linkage suite

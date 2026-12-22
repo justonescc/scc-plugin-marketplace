@@ -1,5 +1,5 @@
 {
   "name": "wl-e2e",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "description": "Playwright E2E 测试流水线。/wl-e2e:init 一键初始化项目 e2e/ 目录（探测登录链路 / 多租户 / DB，生成 config、fixture 与项目级 playwright-test MCP 注册）；e2e-test-pipeline 技能编排「联动挖掘 → 计划 → 生成 → 修复」四个串行子代理，每阶段三轮检查、防停滞纪律，先问回归 / 测试两种模式，支持多角色登录、按目标库切换凭据与登录态、DB 直查双验证（API OR DB），计划阶段同步产出云效用例 Excel；yunxiao-import-cases 技能把用例同步到云效用例库（新增 / 更新 / 删除）。触发：E2E 测试、Playwright 测试计划、生成或修复 spec、回归、初始化 e2e、导入云效用例。"
 }

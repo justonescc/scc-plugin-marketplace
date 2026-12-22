@@ -11,7 +11,7 @@ description: Use when the user asks to run existing Playwright E2E tests, create
 
 「三轮」按阶段含义不同：**计划**三轮 = 三项内容检查（覆盖度/定位器/依赖）；**代码**三轮 = 三项内容检查（tsc/API 核对/陷阱）；**修复**三轮 = 三次独立的全量运行验证。
 
-**关联需求覆盖（用户已固化的优先级规则）**：PRD 里的逻辑/联动（REQ）优先做成用例；PRD 未覆盖的逻辑/联动，用后端代码挖掘出的联动关系（LINK）作为用例来源补充。两者都必须进计划的 Coverage Matrix，不得以「PRD 未写」为由跳过 LINK 条目。Phase 0 联动挖掘产出 `<test_dir>/<模块>/linkage.map.md` 落盘资产。
+**关联需求覆盖（用户已固化的优先级规则）**：PRD 里的逻辑/联动（REQ）优先做成用例；PRD 未覆盖的逻辑/联动，用后端代码挖掘出的联动关系（LINK）作为用例来源补充。两者都必须进计划的 Coverage Matrix，不得以「PRD 未写」为由跳过 LINK 条目。Phase 0 联动挖掘产出 `<test_dir>/<模块>/docs/linkage.map.md` 落盘资产。
 
 ## 项目配置（每次必读）
 
@@ -21,6 +21,18 @@ description: Use when the user asks to run existing Playwright E2E tests, create
 **两处都没有 → 先执行 `/wl-e2e:init`（项目初始化），不要凭猜测继续。**
 
 **路径基准（两条，务必分清）**：`test_dir` / `fixtures_auth` / `login.storage_state` / `.env.e2e.local` **相对 e2e_root**；`vue_dirs` / `backend.repo_path` 相对 `frontend.root`；`views_root` 相对项目根（= config 所在目录）。在项目根用 Read / Write / Glob 操作 E2E 内部路径时拼 `<e2e_root>/` 前缀（为 `.` 时省略；`test_dir` 为 `.` 时也省略）。下文 `<test_dir>/...` 在 e2e_root 内执行时按原样写，在项目根操作文件时加前缀。**0.2.6 子目录布局下 config 与 `.mcp.json` 都在 e2e_root、`e2e_root` 为 `.`，会话 cwd = 项目根 = e2e_root，三者重合，前缀与 `cd` 全部省略**；只有 0.2.5 及以前的子目录布局（config 在 git 根、`e2e_root` 非 `.`）才需要区分 cwd 并拼 `../`——Claude Code 从 e2e_root 启动（MCP 要求，见 Pre-flight 第 8 条），项目根路径（config、`<views_root>`、`<frontend.root>`）按 e2e_root 到 git 根的层级拼 `../`。
+
+**模块目录布局（1.2.0 固定约定）**：`<test_dir>/<模块>/` 自包含一个模块的全部资产与记录，四层各司其职——
+
+```
+<test_dir>/<模块>/
+├── docs/          测试模式造出的设计资产：linkage.map.md / test.plan.md / test.cases.md / test.cases.yunxiao.xlsx
+├── reports/       两模式跑出的执行记录：<yyyyMMdd-HHmm>-<test|regress>.md，每次新建不覆盖
+├── *.spec.ts      代码留在模块根（含 _helpers.ts）
+└── test-results/  Playwright 瞬时产物（每次运行清空，已 gitignore）
+```
+
+spec **不挪进子目录**：`playwright.config.ts` 的 `moduleProjects()` 只扫 `<test_dir>` 一级目录、`hasSpec` 递归判断，模块内加 `docs/` / `reports/` 不会变成新 project；`playwright test <模块>` 按路径过滤、tsc 的 `<模块>/*.spec.ts`、`outputDir` 都只认模块根。两模式共用同一批 spec——测试模式「造资产」（docs + spec）、回归模式「跑资产」（只出 reports），分的是 docs 与 reports，**不是**把 spec 按模式复制两份。`docs/` / `reports/` 不存在就先建。扫描到模块里文档仍平铺在根（1.2.0 之前的旧布局）→ 按「扫描即询问」回问用户是否迁移（`mv` 四个文档进 `docs/`、`test.report.md` 改名进 `reports/`），**不要**回退到旧路径写入。
 
 **执行前缀 `<PKG>`（按 `project.pkg_manager` 展开）**：npm → `npm exec --`（**必须带 `--`**，否则 `--list` / `--reporter` 被 npm 吞掉变成无参真跑）；pnpm → `pnpm exec`；yarn → `yarn`；bun → `bunx`。
 **所有 playwright 命令以 e2e_root 为 cwd**（Playwright 只在 cwd 找 config，npm 只从 cwd 找依赖）：`cd <e2e_root> && <PKG> playwright test <test_dir>/<模块> --reporter=list`。不在 e2e_root 下跑会回退到全局 playwright 或 npx 下载，报 `two different versions of @playwright/test` 之类错误。
@@ -103,7 +115,7 @@ description: Use when the user asks to run existing Playwright E2E tests, create
 3. **令牌新鲜度（按角色 × 目标库）**：角色清单以 `fixtures/roles.ts` 运行期解析结果为准（config `login.accounts[]`，为空 = 单角色 `DEFAULT`；`storage_state` 里的 `<DB>` 已按当前 `E2E_DB_DATABASE` 替换成 `.auth/test/` 或 `.auth/preprod/`）；每个角色的 `storage_state` 距上次生成超过 ~30 分钟 → 先删掉这些文件，重跑登录 spec（`cd <e2e_root> && <PKG> playwright test auth --reporter=line`，每个角色各落盘一份到当前库目录；登录实现见 `frontend.fixtures_auth`）。用户刚改过角色清单（config 加了项）或**刚切了 `E2E_DB_DATABASE`**（另一库的登录态还没落盘）→ 同样重跑登录 spec 即可，不用重跑 init。refresh-token 有轮换：任何一次刷新后旧文件即失效。**刷新必须在派发代理之前由主会话做**：代理在 MCP 浏览器里用 `browser_set_storage_state` 加载**默认角色**的文件（只传路径；需要切角色时加载对应角色的文件），**任何代理都不得用 `browser_type` 输账号密码**——密码会进工具调用参数 / transcript。
 4. 确认 `<e2e_root>/playwright.config.ts`：chromium、`headless: false`（用户要看浏览器）、`workers: 1`、`launchOptions.executablePath` 读取 `E2E_CHROMIUM_EXECUTABLE`（缺失此项时复用不生效，先补上）。1.0.0 起 config **不再全局注入 storageState**——登录态由 `frontend.fixtures_session` 按角色注入；若 config 里还有全局 `storageState` 注入，说明是旧模板生成的，按 `references/playwright-config-template.ts` 重生成（备份旧的）。
 5. 定位模块：读 `<views_root>/<域>/` 的 index.vue 与共享组件，记下路由 URL（hash 模式，`#/xxx`；history 模式按项目 config 的 traps_extra）和菜单路径。
-6. **联动资产新鲜度**（仅测试模式的生成分支）：`<e2e_root>/<test_dir>/<模块>/linkage.map.md` 若已存在，检查其头部「模块信息」里的后端 Service 文件与 PRD 版本是否仍是当前版本（后端大改/PRD 换版 → 重跑 Phase 0 增量更新；未变 → 直接复用，跳过 Phase 0）。
+6. **联动资产新鲜度**（仅测试模式的生成分支）：`<e2e_root>/<test_dir>/<模块>/docs/linkage.map.md` 若已存在，检查其头部「模块信息」里的后端 Service 文件与 PRD 版本是否仍是当前版本（后端大改/PRD 换版 → 重跑 Phase 0 增量更新；未变 → 直接复用，跳过 Phase 0）。
 7. **环境健康**（跑测试模式）：测试环境慢窗口（API 单请求超过 `health_check.slow_threshold_ms` / 页面卡加载）会让全量连环超时——先 curl 探 `.env.e2e.local` 的 `E2E_BASE_URL`（config `health_check.url` 只是文档引用）延迟，异常时告知用户择时重跑或加 `--retries=2`，不要盲目归因为用例缺陷。若响应头带 `Content-Disposition: attachment` 说明是 OSS 桶直连非 Web 入口，要在 env 里改成浏览器实际访问的自定义域名。
 8. **playwright-test MCP 可用性**（测试模式的生成分支与修复必做；纯回归 / 只执行可跳过）：planner / generator / healer 的 `tools:` 全部依赖 `mcp__playwright-test__*`（Playwright 自带 test-runner MCP，插件不内置）。**本插件 MCP 一律项目级、`.mcp.json` 跟 e2e_root 走**：init 在 `<e2e_root>/.mcp.json` 生成注册，两种布局内容一致（`node node_modules/@playwright/test/cli.js run-test-mcp-server --config playwright.config.ts`，args 相对 e2e_root，随仓库入库，同事 clone 即可用）。**Claude Code 启动 MCP 子进程的 cwd = 会话启动目录**，`.mcp.json` 的相对路径按它解析——所以子目录布局下 **Claude Code 必须从 e2e_root 启动**（`cd e2e && claude`）：0.2.4 及之前文件放 git 根、args 写 `e2e/...`，从 `e2e/` 启动时 Claude Code 会向上读到它却以 `e2e/` 为 cwd，拼成 `e2e/e2e/node_modules/...` → `MODULE_NOT_FOUND` → `CONNECTION_CLOSED`（实测从 `e2e/` 启动 0/3 成功、从根启动 6/6 成功），用户「反复重进」只是碰巧换了目录；根布局下两者相同。**不要用 user 级 `npx playwright run-test-mcp-server`**：它跟全局 playwright 版本走、从 git 根启动时 cwd 下没有 config——子目录布局下没有 config，`browser_*` 必须先 `*_setup_page`（依赖 config），实测 `browser_navigate` 直接报 `Must setup test`，`test_list` / `test_run` 还会扫到整仓其它 `*.spec.ts` 并因全局 / 本地两份 `@playwright/test` 报 `did not expect test.use()`（0 tests，`--config` 也救不了），整条浏览器链路不可用；根布局下虽能跑，版本也与项目锁的不一致。检查顺序：⓪ 子目录布局下 `pwd` 必须是 `<e2e_root>`——不是 → **停止**，提示用户从 e2e_root 重启 Claude Code（在原目录重进多少次都一样；退出前先让在跑的子代理落盘）；① `<e2e_root>/.mcp.json` 有 `mcpServers.playwright-test` 且 args 为本地 cli + `--config`（路径相对 e2e_root），没有 → 重跑 `/wl-e2e:init`；② 当前会话工具列表有 `mcp__playwright-test__browser_navigate`，没有 → **提示用户从 e2e_root 启动 Claude Code 并批准项目 MCP 后再跑**（不是单纯「重启」：启动目录不对重启无效）；③ 本机若有同名 user 级注册（`~/.claude.json` 的 `mcpServers.playwright-test`）→ 建议删除 `claude mcp remove playwright-test -s user`，不要留两份。任一不满足都**停止，不要降级成纯看代码生成**——没有真浏览器验证，反绿化五禁令形同虚设。可用性以在 e2e_root 下 `test_list` 能列出测试为准，不看 `claude mcp list` 的 Connected。连接失败先看日志 `~/Library/Caches/claude-cli-nodejs/<会话目录 slug>/mcp-logs-playwright-test/*.jsonl`（Claude Code 按启动目录分目录存，错误原文在里面）。
 9. **DB 连通（`db_verify.enabled` 时，回归与测试都做）**：`cd <e2e_root> && <PKG> playwright test auth -g DB --reporter=line`——不通则告知用户（看错误里的 host / 库名：本机不在白名单、库名错、或 `.env.e2e.local` 未填），**不要因此中止**：联动用例的 DB 分支会自动退化 API-only，报告里注明「DB 验证本次不可用」。切库用 `E2E_DB_DATABASE=preprod`，跑前和用户确认目标库。
@@ -111,7 +123,7 @@ description: Use when the user asks to run existing Playwright E2E tests, create
 
 ## Phase 0 — Linkage Miner（playwright-linkage-miner 代理，仅测试模式的生成分支且资产缺失/过期时）
 
-产出 `<test_dir>/<模块>/linkage.map.md`（落盘资产，Planner/Generator 的输入）：第 1 节 REQ 清单（PRD 提取）+ 第 2 节 LINK 联动矩阵（后端 Service 挖掘：正向回写/反向扣回/反向拦截/MQ 同步，每条带 `文件:行号` 证据与置信度；**验证方式含双列——API 与 DB（`表.字段 → 期望变化`，状态列标枚举常量名而非数字码，回写列从对方 ServiceImpl 反查）**，双验证规则起生效）+ 第 3 节运行时探索记录 + 第 4 节待人工确认项。只读代码不跑浏览器；形态与分组见 miner 代理内说明（项目内若已有已验证的 linkage.map.md，参照其表格列与写法）。
+产出 `<test_dir>/<模块>/docs/linkage.map.md`（落盘资产，Planner/Generator 的输入；`docs/` 不存在先建）：第 1 节 REQ 清单（PRD 提取）+ 第 2 节 LINK 联动矩阵（后端 Service 挖掘：正向回写/反向扣回/反向拦截/MQ 同步，每条带 `文件:行号` 证据与置信度；**验证方式含双列——API 与 DB（`表.字段 → 期望变化`，状态列标枚举常量名而非数字码，回写列从对方 ServiceImpl 反查）**，双验证规则起生效）+ 第 3 节运行时探索记录 + 第 4 节待人工确认项。只读代码不跑浏览器；形态与分组见 miner 代理内说明（项目内若已有已验证的 linkage.map.md，参照其表格列与写法）。
 
 **停滞回退**：子代理停滞两次 → 主会话直接挖掘（Grep 后端 Service 的跨模块调用 + PRD 逐条提炼），产物格式不变。
 
@@ -136,16 +148,19 @@ reporter 里的 `[项目名]` 是模块目录名（老布局根级 spec 为 `[ro
 
 ### 步骤 2：按模式分支
 
-- **回归**：汇总 pass/fail 列表 + 各用例耗时，**直接出报告结束**。有失败时**用 AskUserQuestion 问一次**「有 N 条失败，是否进入修复？」（修 → Phase 3 Healer；只出报告 → 结束）。不问就修 = 越权。
-- **测试（已有 spec 的分支）**：跑完把每条用例结果回写 `<test_dir>/<模块>/test.cases.md` 的「执行状态」列（`✅ 通过` / `⚠️ 未通过（原因）`），并产出 `<test_dir>/<模块>/test.report.md`（最新一份，覆盖）；有失败且用户要修 → Phase 3。
+- **回归**：按下方模板汇总 pass/fail 列表 + 各用例耗时，**落盘 `<test_dir>/<模块>/reports/<yyyyMMdd-HHmm>-regress.md`**（终端同步输出同一内容；1.2.0 起回归也留档，之前只有终端输出）后结束。有失败时**用 AskUserQuestion 问一次**「有 N 条失败，是否进入修复？」（修 → Phase 3 Healer；只出报告 → 结束）。不问就修 = 越权。
+- **测试（已有 spec 的分支）**：跑完把每条用例结果回写 `<test_dir>/<模块>/docs/test.cases.md` 的「执行状态」列（`✅ 通过` / `⚠️ 未通过（原因）`），同步重生成 `docs/test.cases.yunxiao.xlsx`，并产出 `<test_dir>/<模块>/reports/<yyyyMMdd-HHmm>-test.md`（**每次新建、不覆盖**，历史保留）；有失败且用户要修 → Phase 3。
 - **测试（生成分支）**：不在本节，走 Phase 0 → 1 → 2 → 3。
 
 ### 报告模板
 
-回归模式（终端输出即可）：
+两种模式**都落盘**到 `<test_dir>/<模块>/reports/`（不存在先建），文件名 `<yyyyMMdd-HHmm>-<模式>.md`——后缀 `regress`（回归）/ `test`（测试），时间取本次运行开始时刻，**每次新建、不覆盖**（旧布局的单文件 `test.report.md` 已废弃）；终端同步输出同一内容。头部「前次」行指向 `reports/` 里上一份同模式报告（没有写「无」），便于看趋势。
+
+回归模式：
 
 ```
 == 回归报告 ==
+时间: <yyyy-MM-dd HH:mm>    前次: <reports/ 上一份 *-regress.md 的文件名（通过 X/Y）| 无>
 模块: <e2e_root>/<test_dir>/<模块>
 命令: cd <e2e_root> && <PKG> playwright test ... --reporter=line
 浏览器: 单进程，角色窗口 <列出本次用到的角色>
@@ -157,10 +172,11 @@ DB 验证: <ok host/库名 | 本次不可用（原因），已退化 API-only>
 下一步: <进入 Phase 3 Healer（用户已确认）| 结束>
 ```
 
-测试模式额外落盘 `<test_dir>/<模块>/test.report.md`（与 `test.cases.md` 同目录，覆盖上一份）：
+测试模式：
 
 ```
 # 测试报告 · <模块> · <yyyy-MM-dd HH:mm>
+前次: <reports/ 上一份 *-test.md 的文件名（通过 a/总数 N）| 无>
 范围: <用例编号区间 / 全量>    目标库: <test|preprod>    角色: <...>
 | 用例编号 | 用例名称 | 结果 | 备注（失败原因 / 阻塞 / 未覆盖） |
 | TC-xx-01 | ... | ✅ / ⚠️ / ⛔ / ⬜ | ... |
@@ -168,11 +184,11 @@ DB 验证: <ok host/库名 | 本次不可用（原因），已退化 API-only>
 未覆盖明细: <编号 → 原因>
 ```
 
-`test.report.md` 同时是 `test.cases.md` 执行状态的镜像，两者必须一致。
+报告同时是 `docs/test.cases.md` 执行状态的镜像，两者必须一致。
 
 ## Phase 1 — Planner（playwright-test-planner 代理）
 
-提示词必备要素：**以源码为准**（列表/表单/详情组件 + API 目录）、浏览器只做轻量验证（**严禁打开重型新增抽屉**，曾致连续三次流式停滞）、seed 优先用现成的 `<test_dir>/seed.spec.ts`（存在时）、计划存 `<test_dir>/<模块>/test.plan.md`（含用例→spec 文件映射、依赖顺序、API 断言、Difficulty）。**输入含 Phase 0 联动资产**：每条用例带 `Covers: REQ-xx/LINK-xx`（REQ 编号允许直接用项目测试指南的用例编号，如 `TC-PRJ-01`，便于双向对照），计划末尾出 **Coverage Matrix**（REQ/LINK → 承接用例 双向可追溯；仅联动图自身标 E2E-N/A 的条目可标 N/A；项目内已有已验证 plan 时参照其 §Coverage Matrix）。跨模块 / 跨角色联动用例单独成 suite（形态 C，见 Generator 节）。**多角色项目（`login.accounts` 多于一个）**：每条用例的步骤必须标角色（`[A]` / `[B]`），联动用例的步骤**严格按业务先后顺序写**（如 A 建计划 → A 发布 → B 去投标 → A 审批），不得为了"并行"调换顺序；数据依赖只写「谁创建、谁消费」，**不写清理**（数据保留，用户裁决 2026-12-21：只有删除类用例本身会删自己造的数据）；seed 命名统一带本次运行前缀 `e2e{MMdd-HHmm}-`（唯一名约束靠它规避），不复用历史数据。
+提示词必备要素：**以源码为准**（列表/表单/详情组件 + API 目录）、浏览器只做轻量验证（**严禁打开重型新增抽屉**，曾致连续三次流式停滞）、seed 优先用现成的 `<test_dir>/seed.spec.ts`（存在时）、计划存 `<test_dir>/<模块>/docs/test.plan.md`（含用例→spec 文件映射、依赖顺序、API 断言、Difficulty；`docs/` 不存在先建）。**输入含 Phase 0 联动资产**：每条用例带 `Covers: REQ-xx/LINK-xx`（REQ 编号允许直接用项目测试指南的用例编号，如 `TC-PRJ-01`，便于双向对照），计划末尾出 **Coverage Matrix**（REQ/LINK → 承接用例 双向可追溯；仅联动图自身标 E2E-N/A 的条目可标 N/A；项目内已有已验证 plan 时参照其 §Coverage Matrix）。跨模块 / 跨角色联动用例单独成 suite（形态 C，见 Generator 节）。**多角色项目（`login.accounts` 多于一个）**：每条用例的步骤必须标角色（`[A]` / `[B]`），联动用例的步骤**严格按业务先后顺序写**（如 A 建计划 → A 发布 → B 去投标 → A 审批），不得为了"并行"调换顺序；数据依赖只写「谁创建、谁消费」，**不写清理**（数据保留，用户裁决 2026-12-21：只有删除类用例本身会删自己造的数据）；seed 命名统一带本次运行前缀 `e2e{MMdd-HHmm}-`（唯一名约束靠它规避），不复用历史数据。
 
 **计划三轮检查**：
 1. **覆盖度**：源码里的按钮/操作/API 是否都有用例，有无臆造功能；**Coverage Matrix 无遗漏行**（每条 REQ/LINK 都有承接用例或 N/A 标注）
@@ -181,8 +197,8 @@ DB 验证: <ok host/库名 | 本次不可用（原因），已退化 API-only>
 
 **停滞回退**：Planner 停滞两次 → 主会话直接按源码产出计划（grep 组件结构 + API 文件，浏览器只轻量验证路由），不再依赖子代理；**主会话接管同样必须产出并双向同步 `test.cases.md`，不得因回退省略**。
 
-**用例清单表（默认产出，强制）**：生成计划的同时，必须在同一目录产出 `<test_dir>/<模块>/test.cases.md`（与 `test.plan.md` 同目录），作为「一表看全」的对照审核依据。三线表，每行一条用例，采用「精简执行单」模板，列固定为：`用例编号 | 用例名称 | 前置条件 | 测试步骤 | 预期结果 | 执行状态`（前置条件取 Data dependencies；测试步骤/预期结果取该用例编号步骤的 Action / Expected·Assert，多步用 `<br>` 连接）；表后附汇总（总数 / 通过 / 未通过 / 未生成）。状态取值 `⬜ 未生成`（计划阶段默认）/ `🟡 已生成（待执行）`（Generator 落盘后）/ `✅ 通过` / `⚠️ 未通过（原因）`（跑测 / Healer 后回写）。
-**Excel 交付（强制）**：用例清单 Markdown 表格可读性差——除 `test.cases.md` 外，必须在同目录同时产出 **`test.cases.yunxiao.xlsx`**（按云效模板格式，见下节），这是唯一 Excel 交付物；旧的 `test.cases.xlsx` 已废弃、不再生成（用户裁决 2026-12-21）。用例增删或 Phase 2/3 回写状态后必须同步重生成该 xlsx，否则视为交付未完成。以后所有新需求测试都按此新模板生成。
+**用例清单表（默认产出，强制）**：生成计划的同时，必须在同一目录产出 `<test_dir>/<模块>/docs/test.cases.md`（与 `test.plan.md` 同在 `docs/`，**不放模块根**），作为「一表看全」的对照审核依据。三线表，每行一条用例，采用「精简执行单」模板，列固定为：`用例编号 | 用例名称 | 前置条件 | 测试步骤 | 预期结果 | 执行状态`（前置条件取 Data dependencies；测试步骤/预期结果取该用例编号步骤的 Action / Expected·Assert，多步用 `<br>` 连接）；表后附汇总（总数 / 通过 / 未通过 / 未生成）。状态取值 `⬜ 未生成`（计划阶段默认）/ `🟡 已生成（待执行）`（Generator 落盘后）/ `✅ 通过` / `⚠️ 未通过（原因）`（跑测 / Healer 后回写）。
+**Excel 交付（强制）**：用例清单 Markdown 表格可读性差——除 `test.cases.md` 外，必须在同目录（`<模块>/docs/`）同时产出 **`test.cases.yunxiao.xlsx`**（按云效模板格式，见下节），这是唯一 Excel 交付物；旧的 `test.cases.xlsx` 已废弃、不再生成（用户裁决 2026-12-21）。用例增删或 Phase 2/3 回写状态后必须同步重生成该 xlsx，否则视为交付未完成。以后所有新需求测试都按此新模板生成。
 
 **云效用例表格模板（内置于 e2e，Phase 1 强制同步产出）**：本流水线把云效导入模板固化在规则中，不依赖外部样例文件。**Phase 1 Planner 产出 `test.plan.md` 的同时，必须同步产出同目录 `test.cases.yunxiao.xlsx`**——这是 e2e 的内置功能，不是可选动作。`test.cases.md` 保留为内部清单，二者逐行同步；旧 `test.cases.xlsx` 已废弃、不再生成（用户裁决 2026-12-21）。
 
@@ -272,11 +288,12 @@ DB 验证: <ok host/库名 | 本次不可用（原因），已退化 API-only>
 | **回归 / 只出报告却进了 Phase 3** | 用户没选「修」，结果被自动修复，越权；失败后必须 AskUserQuestion 问「是否修」 |
 | **DB 连接串写进 config / spec / 报告，或对话里复述口令** | 凭据只允许在 `.env.e2e.local`（init 预填）；报告与对话只写 host（打码）+ 库名 |
 | **只给 `test.cases.md` 不给 `test.cases.yunxiao.xlsx`（或仍生成旧 `test.cases.xlsx`）** | Markdown 表格可读性差；唯一交付 Excel 是云效模板版，旧格式已废弃；状态回写/xlsx 未同步视为交付未完成 |
+| **设计文档（plan / cases / xlsx / linkage）写到模块根、报告覆盖写单文件 `test.report.md`、回归模式只打终端不留档** | 违反 1.2.0 模块目录布局：设计资产在 `<模块>/docs/`，报告在 `<模块>/reports/<yyyyMMdd-HHmm>-<test\|regress>.md` 每次新建不覆盖，回归与测试都落盘；spec 留模块根（Playwright 只认一级目录）。旧布局项目按 CHANGELOG 1.2.0 迁移段 `mv`，读不到 `docs/` 时回问而不是回退旧路径 |
 | **扫描到差异（PRD 范围、凭据格式、accounts 为空、环境不可用等）不询问就继续** | 违反「扫描即询问」强制规则；测试/回归两模式都必须先 AskUserQuestion 确认，不得自行假设或静默降级 |
 | **跨租户用例不确认账号与角色就执行** | 用户裁决：每次执行前必须问清本次用哪些账号、各自扮演什么角色、对应角色名/storageState；不得沿用上次分配或自行假定 |
 | **导入云效的用例不符合模板格式** | 必须按云效用例导入模板的 12 列与标题/目录/负责人/前置/步骤/预期格式；标题简洁、目录用半角 `|`、负责人 scc、前置编号且多租户写明租户+菜单+前置场景、步骤/预期 `【n】` 一一对应 |
 
-**Red Flags**：跳过 Pre-flight 直接开跑 / 跳过模式选择直接进 Planner / 扫描到差异未回问就继续 / 跨租户用例未确认账号与角色就执行 / 配置文件缺失仍凭猜测继续 / 只交付 Markdown 用例清单未交付 xlsx / 云效导入用例不符合模板格式 / 子代理停滞两次仍在恢复 / 业务 spec 从 `@playwright/test` 导入 test / 用例里出现清理数据逻辑 / 宣布完成时拿不出三轮绿色运行记录 —— 停下来回到对应阶段。
+**Red Flags**：跳过 Pre-flight 直接开跑 / 跳过模式选择直接进 Planner / 扫描到差异未回问就继续 / 跨租户用例未确认账号与角色就执行 / 配置文件缺失仍凭猜测继续 / 只交付 Markdown 用例清单未交付 xlsx / 云效导入用例不符合模板格式 / 设计文档写在模块根或报告未落 `reports/`（含回归只打终端） / 子代理停滞两次仍在恢复 / 业务 spec 从 `@playwright/test` 导入 test / 用例里出现清理数据逻辑 / 宣布完成时拿不出三轮绿色运行记录 —— 停下来回到对应阶段。
 
 ## 陷阱速查
 

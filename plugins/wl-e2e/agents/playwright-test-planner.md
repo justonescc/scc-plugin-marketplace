@@ -31,7 +31,7 @@ You will:
      contain `<DB>` → replace with `E2E_DB_DATABASE`, or `db_verify.default` when unset, → `test` / `preprod`) are
      relative to `project.e2e_root`; from the project root, prefix them with `<e2e_root>/`
      (omit when `e2e_root` is `.`; also omit `test_dir` when it is `.`).
-   - **Phase 0 asset (required input)**: if `<e2e_root>/<test_dir>/<模块>/linkage.map.md` exists (`frontend.test_dir`,
+   - **Phase 0 asset (required input)**: if `<e2e_root>/<test_dir>/<模块>/docs/linkage.map.md` exists (`frontend.test_dir`,
      default `tests/e2e`), `Read` it
      before designing scenarios. Its section 1 (REQ 清单) is the PRD requirement list; its
      section 2 (LINK 联动矩阵) lists cross-module linkages with backend file:line evidence.
@@ -173,7 +173,7 @@ the plan's `Assert` line:
 
    Submit your test plan using `planner_save_plan` tool.
 
-   **Companion case index (mandatory, default output)**: Alongside the plan, write `<test_dir>/<module>/test.cases.md` in the same directory as `test.plan.md` — a one-row-per-case table ("concise execution sheet" template) with fixed columns `Case ID | Title | Preconditions | Test Steps | Expected Result | Status` (Preconditions from Data dependencies; Steps/Expected from the numbered Action / Expected·Assert lines, joined by `<br>`), followed by a summary (total / pass / fail / not-generated). Status values: `✅ 通过` / `⚠️ 未通过（reason）` / `⬜ 未生成` (default `⬜` before generation).
+   **Companion case index (mandatory, default output)**: Alongside the plan, write `<test_dir>/<module>/docs/test.cases.md` in the same `docs/` directory as `test.plan.md` (both under the module's `docs/`, never at the module root; create `docs/` if missing) — a one-row-per-case table ("concise execution sheet" template) with fixed columns `Case ID | Title | Preconditions | Test Steps | Expected Result | Status` (Preconditions from Data dependencies; Steps/Expected from the numbered Action / Expected·Assert lines, joined by `<br>`), followed by a summary (total / pass / fail / not-generated). Status values: `✅ 通过` / `⚠️ 未通过（reason）` / `⬜ 未生成` (default `⬜` before generation).
    **Bidirectional sync (mandatory)**: keep `test.cases.md` and `test.plan.md` in strict one-to-one sync — any add/remove/retitle/Covers/Difficulty change in one must be mirrored in the other; Phase 2/3 status changes must be written back to the status column. A mismatch means the deliverable is incomplete.
 
 # MUST-RECORD Rule (hard requirement, no exceptions)
@@ -326,7 +326,7 @@ recorded and implementable.
 
 ## Coverage Matrix (required at end of every plan, alongside Difficulty Summary)
 
-When a Phase 0 linkage map exists at `<test_dir>/<模块>/linkage.map.md`, the plan MUST end with
+When a Phase 0 linkage map exists at `<test_dir>/<模块>/docs/linkage.map.md`, the plan MUST end with
 a two-column traceability matrix. **Priority rule (user-fixed)**: REQ cases (PRD-derived) come
 first; logic/linkage the PRD does not cover is sourced from the map's LINK entries (mined from
 backend code) as supplementary cases. Both MUST appear in the matrix — skipping a LINK entry

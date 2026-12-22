@@ -45,7 +45,7 @@
 | `frontend.root` | string | `"."` | 前端仓库根，相对 config 所在项目根；前后端同仓时 `"."` |
 | `frontend.vue_dirs` | string[] | `src/views`, `src/components` | Vue SFC 扫描目录（相对 frontend.root） |
 | `frontend.views_root` | string | `src/views` | 业务页面根，模块定位入口（相对项目根） |
-| `frontend.test_dir` | string | `tests/e2e` | E2E 根（**相对 e2e_root**）：`<test_dir>/<模块>/` 下放 spec、`test.plan.md`、`test.cases.md`、`linkage.map.md`；独立子目录布局填 `"."` |
+| `frontend.test_dir` | string | `tests/e2e` | E2E 根（**相对 e2e_root**）：`<test_dir>/<模块>/` 模块自包含（1.2.0）——spec 与 `_helpers.ts` 放模块根，`docs/` 放 `test.plan.md` / `test.cases.md` / `test.cases.yunxiao.xlsx` / `linkage.map.md`，`reports/` 放 `<yyyyMMdd-HHmm>-<test\|regress>.md` 执行记录（每次新建不覆盖），`test-results/` 为 Playwright 瞬时产物；独立子目录布局填 `"."` |
 | `frontend.fixtures_auth` | string | 空 | 登录 fixture 路径（**相对 e2e_root**）；空 = 尚未创建（init 会生成） |
 | `frontend.fixtures_session` | string | 空 | 共享会话 fixture 路径（**相对 e2e_root**，1.0.0 起，如 `tests/e2e/fixtures/session.ts`）。业务 spec 从它导入 `test` / `expect`：整次运行一个浏览器进程、一角色一窗口、`pages('<ROLE>')` 切角色；空 = init 生成 `references/session-fixture-template.ts` 的副本 |
 | `backend.repo_path` | string | 空 | 后端仓库路径（相对 frontend.root）。**空 → Linkage Miner 输出 REQ-only，Generator 跳过形态 C** |

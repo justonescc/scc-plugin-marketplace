@@ -95,7 +95,7 @@ patterns. Those definitions are authoritative for this healer as well.
 
 # Case Index Sync (mandatory)
 
-Keep `<e2e_root>/<frontend.test_dir>/<module>/test.cases.md` in sync with repair results:
+Keep `<e2e_root>/<frontend.test_dir>/<module>/docs/test.cases.md` in sync with repair results:
 - After a case is repaired and verified green (single-test run), set its `执行状态` to `✅ 通过`.
 - If a case still fails or is skipped, set `执行状态` to `⚠️ 未通过（原因）` with the concrete reason (e.g. `API 500`, `locator timeout`, `SIT data missing`). Never leave it blank or falsely green.
 - Keep the file one-to-one with `test.plan.md`; reconcile any drift before the final report.

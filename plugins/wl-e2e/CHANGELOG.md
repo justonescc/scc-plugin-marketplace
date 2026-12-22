@@ -2,6 +2,37 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
+## [1.2.0] — 2026-12-22（模块目录分层 docs/ + reports/，回归也落盘，init 生成 README）
+
+来源：铁建投首次跑完完整流水线后用户盘点 `e2e/` 目录——init 产出 15 个文件「看着很多」，模块目录里 12 个 spec、4 份文档、1 份报告、1 个运行产物目录平铺在一起分不清「计划 / 用例 / 代码」；且流水线的「回归 / 测试」两模式产物混在同一层。用户裁决（2026-12-22）：**init 不砍文件、加 README 让目录自解释**（auth 两个 spec 不合并）；**模块内 `docs/` + `reports/` 分层**（模块自包含，不另起顶层平行树）；先改插件推 GitHub、再迁移项目。
+
+### 变更
+
+- **模块目录布局固定为四层（`<test_dir>/<模块>/`）**：`docs/` 放测试模式造出的设计资产（`linkage.map.md` / `test.plan.md` / `test.cases.md` / `test.cases.yunxiao.xlsx`）；`reports/` 放两种模式跑出的执行记录，文件名 `<yyyyMMdd-HHmm>-<test|regress>.md`，**每次新建不覆盖**（旧的单文件 `test.report.md` 已废弃）；spec 与 `_helpers.ts` **留在模块根**；`test-results/` 仍为 Playwright 瞬时产物。spec 不挪的理由：`playwright.config.ts` 的 `moduleProjects()` 只扫 `<test_dir>` 一级目录、`hasSpec` 递归判断，模块内加子目录不会变成新 project；`playwright test <模块>` 按路径过滤、tsc 的 `<模块>/*.spec.ts`、`outputDir` 都只认模块根——**Playwright 机制零改动**，插件只改文档 / 报告的落盘路径。
+- **两模式共用同一批 spec，分的是 docs 与 reports**：测试模式「造资产」（docs + spec）、回归模式「跑资产」（只出 reports）。明确**不**按模式把 spec 复制成 `test/` + `regression/` 两份（改一处漏一处）。SKILL.md 新增「模块目录布局」段；扫描到旧布局（文档平铺在模块根）按「扫描即询问」回问是否迁移，不回退旧路径写入。
+- **回归模式也落盘**：之前「终端输出即可」，现在与测试模式一样写 `reports/<ts>-regress.md`，终端同步输出同一内容。报告头部新增「前次」行指向 `reports/` 里上一份同模式报告（通过数），便于看趋势。测试模式「已有 spec」分支回写 `docs/test.cases.md` 状态后明确要求同步重生成 xlsx。
+- **init 生成 `<e2e_root>/README.md`**（新模板 `references/README-template.md`，已有不覆盖）：开头「你只需要碰这 3 处」（`.env.e2e.local` / `<模块>/docs/` / `<模块>/reports/`），随后逐文件说明表（作用 / 谁维护 / 入库与否）、模块布局、常用命令、入库说明（按 Q8 二选一）。**文件数不减**——15 个里 7 个有工具硬约束（package / playwright.config / .mcp.json / config / env / gitignore）、4 个 fixture 是核心逻辑、2 个冒烟 spec 用户裁决不合并、tsconfig / .nvmrc 砍了只省 2 个文件却丢 IDE 提示与 nvm 便利；解决「看着多」靠自解释，不靠砍。init Step 5 汇总改为指向 README，不再在对话里重复整棵树。
+- **路径同步**：`SKILL.md`（布局段 + Pre-flight 6 / Phase 0 / 步骤 2 / 报告模板 / Phase 1 + Common Mistakes 新增一行 + Red Flags）、`playwright-linkage-miner` / `playwright-test-planner` / `playwright-test-generator` / `playwright-test-healer` 四个 agent 的落盘与读取路径、`yunxiao-import-cases` 默认路径提示、`config-schema.md` 的 `frontend.test_dir` 说明、`playwright-config-template.ts` 注释。
+- **Common Mistakes / Red Flags 新增**：设计文档写到模块根、报告覆盖写单文件、回归只打终端不留档 → 停下来按布局写。
+
+### 迁移（已有项目）
+
+以铁建投 `e2e/erp-tender/` 为例，全部是本地文件移动（`e2e/` 不入库时无 git 动作）：
+
+```bash
+cd <e2e_root>/<模块>
+mkdir -p docs reports
+mv linkage.map.md test.plan.md test.cases.md test.cases.yunxiao.xlsx docs/
+mv test.report.md reports/<报告原标题日期>-<HHmm>-test.md   # 按报告内容日期命名，无则用文件 mtime
+```
+
+老项目重跑 `/wl-e2e:init` 只会补 `README.md`，其他文件按「已有不覆盖」跳过。
+
+### 已验证
+
+- 插件源码 `grep` 确认模块级文档路径全部带 `docs/`、报告路径全部带 `reports/`；`claude plugin validate` 通过。
+- 铁建投迁移后 `playwright test --list` 仍列出 `erp-tender` 与 `auth` 两个 project、用例数不变（`docs/` / `reports/` 未被识别为新 project）。
+
 ## [1.1.2] — 2026-12-22（描述精简 + 文档修正）
 
 来源：盘点插件目录时发现 `plugin.json` 的 description 已膨胀到 854 字——每版追加的规则都往里塞（`roles.ts` 读取方式、`<DB>` 占位符、env 变量名、`.mcp.json` 位置、Excel 12 列表头、带日期的追加说明），这些都是实现细节，在 `SKILL.md` / `init.md` / 本文件里已有完整版本，而 description 每次会话都进系统提示；`marketplace.json` 的描述还带着 `v1.1.1:` 版本前缀与「前端锁 Node 14」这类过时表述。

@@ -5,7 +5,8 @@
 // 特性：
 //   1. 路径基准全部按本文件位置（__dirname = e2e_root），不依赖启动 cwd
 //   2. 模块即 project：<test_dir> 下每个含 spec 的一级目录自动成为一个 project，运行产物（trace / 截图 /
-//      error-context.md）落在各自 <test_dir>/<模块>/test-results/，与该模块的 test.plan.md、linkage.map.md 住在一起；
+//      error-context.md）落在各自 <test_dir>/<模块>/test-results/，与该模块的 docs/（test.plan.md、linkage.map.md）、reports/ 住在一起；
+//      模块内的 docs/ / reports/ 子目录不会被识别为新 project（moduleProjects 只扫一级目录、hasSpec 只找 .spec.ts）；
 //      直接放在 <test_dir> 根级的 spec（老布局 `<category>.spec.ts`）归入兜底 project `root`
 //   3. 登录态不在这里全局注入（1.0.0 起）：业务 spec 从 fixtures/session.ts 导入 test，由它按角色注入各自的 storageState
 //      （整次运行一个浏览器进程、一角色一窗口、用例间复用；登录 spec auth/login.spec.ts 自己从干净会话登录并落盘）
