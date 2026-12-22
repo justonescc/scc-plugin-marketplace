@@ -104,3 +104,4 @@ xlsx「目录」列如 `招标中心|项目管理`，脚本按 `|` 拆层级：
 - 删除有最终一致性：删后等 2 秒再核对
 - 优先级/类型必须传 option id（脚本自动发现），传显示值报「字段值无效」
 - 导入是共享系统写操作，执行前必须用户明确授权；禁止回显 token 明文
+- **步骤必须用 `contentType: 'TABLE'`（2026-12-22 踩坑）**：曾误用 `TEXT`，CLI 请求体里 `content[]` 4 步齐全，但云效入库只保留 `content[0]`（读回 `stepContent` 只有【1】、`content:null`），整批 100 条步骤全被吞成 1 步。`TABLE` 才会把 `content[]` 全量保留为表格步骤（读回 `content` 数组 N 步、`stepContent:null`）。两者都吃同一个 `content[]`，但 `TEXT` 是单步语义——**禁止用 TEXT 传多步**。验证方式：建一条 4 步探针用例，`get-testcase` 读回 `content` 步数须与写入一致后再全量。

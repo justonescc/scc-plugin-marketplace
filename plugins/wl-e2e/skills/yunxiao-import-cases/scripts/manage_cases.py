@@ -13,10 +13,16 @@
 import argparse, openpyxl, json, subprocess, re, time
 
 def cli(*args):
-    r=subprocess.run(['aliyun','devops',*args],capture_output=True,text=True)
-    if r.returncode!=0:
-        raise RuntimeError(f"CLI 失败: {' '.join(args)}\n{r.stdout[:300]}{r.stderr[:300]}")
-    return json.loads(r.stdout)
+    last=None
+    for attempt in range(4):  # 偶发网络抖动重试：直连云效偶发 read tcp timeout
+        r=subprocess.run(['aliyun','devops',*args],capture_output=True,text=True)
+        if r.returncode==0:
+            try: return json.loads(r.stdout)
+            except Exception as e: last=f"JSON 解析失败: {e}"
+        else:
+            last=f"{r.stdout[:300]}{r.stderr[:300]}"
+        if attempt<3: time.sleep(1.5*(attempt+1))
+    raise RuntimeError(f"CLI 失败(已重试 3 次): {' '.join(args)}\n{last}")
 
 def resolve_repo(name_or_id):
     if re.fullmatch(r'[0-9a-f]{32}', name_or_id or ''):
@@ -88,13 +94,14 @@ def do_create(repo_id, rows, fields, dirmap, owner, args):
         if not did and not args.dry_run: print('SKIP 目录缺失',directory); fail+=1; continue
         st=split_blocks(row[5]); ex=split_blocks(row[6])
         content=[{'step':st[j] if j<len(st) else '', 'expected':ex[j] if j<len(ex) else ''} for j in range(max(len(st),len(ex)))]
-        cfv=json.dumps({fields['testcases']:str(code),fields['priority']:pv,fields['type']:tv,fields['pass']:args.pass_value},ensure_ascii=False)
+        pass_val=str(row[11]) if len(row)>11 and row[11] else args.pass_value  # 按 xlsx「是否通过」逐行写入，不固定用 --pass-value
+        cfv=json.dumps({fields['testcases']:str(code),fields['priority']:pv,fields['type']:tv,fields['pass']:pass_val},ensure_ascii=False)
         if args.dry_run:
             print(f"  [create] {code} | {title} | 目录={directory}"); ok+=1; continue
         cmd=['aliyun','devops','test-hub-create-testcase','--id',repo_id,
              '--subject',str(title),'--assigned-to',owner,'--directory-id',did,
              '--pre-condition',str(row[4] or ''),
-             '--test-steps',json.dumps({'content':content,'contentType':'TEXT'},ensure_ascii=False),
+             '--test-steps',json.dumps({'content':content,'contentType':'TABLE'},ensure_ascii=False),
              '--custom-field-values',cfv]
         p=subprocess.run(cmd,capture_output=True,text=True)
         if p.returncode==0:
