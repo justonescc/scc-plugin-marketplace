@@ -276,7 +276,11 @@ test.describe('<Category>', () => {
   referencing the source plan markdown (e.g. `// spec: tests/e2e/specs/product-management.plan.md`).
   This is required so the Healer can recover the Action / Expected / Assert triples later.
 - If the test plan specifies a seed file, also add a `// seed: <path>` comment immediately after.
-- Test title must match the scenario name.
+- Test title must be **verbatim** `TC-xx <用例名称>` copied from `docs/test.cases.md` (the single source
+  of truth for titles; the plan's summary-table title column is the same text). Do not append parenthetical
+  detail such as `（UI 按钮）` or `（LINK-03）` — LINK ids belong in the plan's `Covers` column, scenario detail
+  belongs in segment 3 of the case title (edit `test.cases.md` first if it is missing). Parameterized cases
+  (one TC → several `test()`s) use `TC-xx <参数值> <第三段>`, e.g. `` test(`TC-26 ${name} 路由直达渲染`) ``.
 - Every step must include **three parts** as comments in the generated code:
   - **Action**: what the user does (e.g. `// Action: click the login button`)
   - **Expected**: what should happen (e.g. `// Expected: page navigates to dashboard`)

@@ -86,7 +86,20 @@ the plan's `Assert` line:
 5. **Structure Test Plans**
 
    Each scenario must include:
-   - Clear, descriptive title
+   - **Title in the mandatory three-segment form** `<页面>-<功能>-<场景或预期>` (half-width `-`, exactly
+     two of them, none inside a segment). Segment 1 = the system menu name the case lives in (same as the
+     last level of the yunxiao 「目录」 column: 项目管理 / 招标计划 / 在投项目 / 投标管理 / 招标申请 /
+     招标报价 / 定标管理 / 中落标管理 / 评分管理); cross-page cases use the module layer name (招投标详情 /
+     招投标全链路 / 招投标列表 / 招投标库表) or `页面A/页面B` for exactly two pages. Segment 2 = the action
+     or area (新增 / 审核 / 发布 / 列表 / 详情 / 打分配置 / 导出). Segment 3 = the condition and/or the
+     outcome (状态词用字典 label, not enum names; multi-role cases name the roles, e.g. `A 审批通过后 B 的…`).
+     Forbidden: bare nouns (`项目审核`), `+` gluing two steps, trailing 「测试」, parenthetical addenda
+     (`项目审核（UI 按钮）`) — put LINK ids in `Covers`, scenario detail in segment 3. Length is unbounded
+     (typical 15–40 字). Good: `项目管理-审核-待审批项目行内审核通过后状态变已审核`,
+     `招标计划-新增-公告起点晚于投标截止时保存被阻断并提示时间倒挂`,
+     `投标管理-编辑-A 审批通过后 B 的报价与附件锁定仅保证金可改`. The `test.cases.md` 用例名称 / xlsx 标题
+     is the same text and the single source of truth for titles: the plan's summary-table title column and
+     the spec `test()` title must copy it verbatim as `TC-xx <用例名称>` (parameterized: `TC-xx <param> <segment 3>`).
    - Detailed step-by-step instructions with explicit user actions (e.g. "Click the login button", "Double-click a list row",
      "Type keyword in search box")
    - Every step must include an assertion to verify the result is correct
@@ -294,7 +307,9 @@ These produce broken tests downstream and are NOT allowed in plans you author:
 
 1. **Title-vs-assertion mismatch**: a case title that promises behavior X, with a Real assertion
    line that actually verifies trivial behavior Y (or worse, "body visible"). Re-record the case
-   so the title's promise has a real assertion behind it.
+   so the title's promise has a real assertion behind it. Also reject any title that breaks the
+   three-segment form (bare noun, `+` gluing steps, trailing 「测试」, parenthetical addendum) —
+   rewrite it before it reaches `test.cases.md` / the xlsx.
 2. **Mock-without-exercise**: listing a mock in the plan but no step in the case actually triggers
    the mocked endpoint. Either add the step that exercises the mock, or remove the mock.
 3. **Source-code-only cases** (no browser recording): any case whose fields/selectors were derived

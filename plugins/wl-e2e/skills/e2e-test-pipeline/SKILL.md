@@ -191,7 +191,7 @@ DB 验证: <ok host/库名 | 本次不可用（原因），已退化 API-only>
 提示词必备要素：**以源码为准**（列表/表单/详情组件 + API 目录）、浏览器只做轻量验证（**严禁打开重型新增抽屉**，曾致连续三次流式停滞）、seed 优先用现成的 `<test_dir>/seed.spec.ts`（存在时）、计划存 `<test_dir>/<模块>/docs/test.plan.md`（含用例→spec 文件映射、依赖顺序、API 断言、Difficulty；`docs/` 不存在先建）。**输入含 Phase 0 联动资产**：每条用例带 `Covers: REQ-xx/LINK-xx`（REQ 编号允许直接用项目测试指南的用例编号，如 `TC-PRJ-01`，便于双向对照），计划末尾出 **Coverage Matrix**（REQ/LINK → 承接用例 双向可追溯；仅联动图自身标 E2E-N/A 的条目可标 N/A；项目内已有已验证 plan 时参照其 §Coverage Matrix）。跨模块 / 跨角色联动用例单独成 suite（形态 C，见 Generator 节）。**多角色项目（`login.accounts` 多于一个）**：每条用例的步骤必须标角色（`[A]` / `[B]`），联动用例的步骤**严格按业务先后顺序写**（如 A 建计划 → A 发布 → B 去投标 → A 审批），不得为了"并行"调换顺序；数据依赖只写「谁创建、谁消费」，**不写清理**（数据保留，用户裁决 2026-12-21：只有删除类用例本身会删自己造的数据）；seed 命名统一带本次运行前缀 `e2e{MMdd-HHmm}-`（唯一名约束靠它规避），不复用历史数据。
 
 **计划三轮检查**：
-1. **覆盖度**：源码里的按钮/操作/API 是否都有用例，有无臆造功能；**Coverage Matrix 无遗漏行**（每条 REQ/LINK 都有承接用例或 N/A 标注）
+1. **覆盖度**：源码里的按钮/操作/API 是否都有用例，有无臆造功能；**Coverage Matrix 无遗漏行**（每条 REQ/LINK 都有承接用例或 N/A 标注）；**每条标题符合三段式**（页面-功能-场景或预期，见云效模板第 2 条：无裸名词 / `+` 号合并 / 括号补充，第一段取菜单名）
 2. **定位器真实性**：计划引用的 placeholder/label 是否已在组件源码 grep 核实
 3. **依赖与顺序**：数据依赖（谁创建、谁消费；**不清理**）、执行顺序（workers=1 按文件名字母序；联动用例内部步骤严格按业务顺序、每步标角色）、API 端点拼写、seed 前缀
 
@@ -207,7 +207,7 @@ DB 验证: <ok host/库名 | 本次不可用（原因），已退化 API-only>
 
 **各列格式（强制）**：
 1. **用例编号**：与 `test.cases.md` 的用例编号一致（如 `TC-01`、`TC-SC-01`）。
-2. **标题**：简洁明了说明该用例测的功能即可，**不强制以「测试」结尾**（如 `项目管理-审核-待审批项目审核通过`）。
+2. **标题（三段式，1.2.1 起强制；用户裁决 2026-12-22）**：`<页面>-<功能>-<场景或预期>`，半角 `-` 分三段、**段内不再出现 `-`**（段内用 `/` `→` `、` 等其他符号）。**第一段「页面」**取系统菜单名（与「目录」列最后一级一致：`项目管理` / `招标计划` / `在投项目` / `投标管理` / `招标申请` / `招标报价` / `定标管理` / `中落标管理` / `评分管理`）；跨页面用例写模块层名（`招投标详情` / `招投标全链路` / `招投标列表` / `招投标库表`），恰好两个页面用 `/` 连（`招标报价/在投项目`）。**第二段「功能」**写操作或区域（`新增` / `审核` / `发布` / `列表` / `详情` / `打分配置` / `导出`）。**第三段「场景或预期」**写「什么条件下」或「结果是什么」，至少其一、两者都写更好；多角色用例带角色（`A 审批通过后 B 的…`）；状态词用字典 label（待审批 / 已审核 / 报名中），不用代码枚举名。**禁止**：裸名词（`项目审核`）、`+` 号合并两步（写清先后或拆两条）、以「测试」结尾、括号补充（LINK 编号等细节放 plan 的 Covers 列，场景细节写进第三段）。**长度不限**（典型 15–40 字）。合格示例：`项目管理-审核-待审批项目行内审核通过后状态变已审核` / `招标计划-新增-公告起点晚于投标截止时保存被阻断并提示时间倒挂` / `投标管理-编辑-A 审批通过后 B 的报价与附件锁定仅保证金可改` / `评分管理-评分单-得分率 90% 为 5 星、89.99% 降为 4 星的门槛边界`。反例：`项目审核`（裸名词）、`内部审核 + 投递`（两步合并）、`项目审核（UI 按钮）`（括号补充）。`test.cases.md` 的「用例名称」与 xlsx「标题」是同一文本，**它是标题的唯一真源**：plan 总表标题列、spec 的 `test()` 标题必须逐字 = `TC-xx <用例名称>`（参数化用例写 `TC-xx <参数值> <第三段>`），generator / healer 不得在 spec 标题里加括号细节——要加先改 cases.md 再同步。
 3. **目录**：与系统当前菜单一致，用**半角 `|`**（`0x7c`，非全角 `｜`）分隔层级，如 `招标中心|项目管理`、`投标中心|投标管理`、`供应商管理|评分管理`。
 4. **负责人**：默认 `scc`。
 5. **前置条件**：用 `1.` `2.` 编号逐条换行；**多租户场景必须写明哪个租户登录、进入哪个菜单、前面需要什么场景支撑**（如 `1.测试A(招标方)登录，进入招标中心|项目管理\n2.测试A已建项目并审核通过`）。
@@ -225,11 +225,16 @@ DB 验证: <ok host/库名 | 本次不可用（原因），已退化 API-only>
 
 > 回写纪律：Phase 2 生成 spec、Phase 3 修复复跑导致状态变化时，必须同步回写 `test.cases.md` 并重生成 `test.cases.yunxiao.xlsx`（含编号与「是否通过」），否则视为交付未完成。
 
+> **标题校验（1.2.1，xlsx 生成 / 重生成后必跑）**：逐行检查「标题」列——恰好两个 `-`（三段、段内无 `-`）、不以「测试」结尾、不含 `+` 与 `（`。不过关的回 plan 改标题、同步 cases.md，再重生成 xlsx；不得带病交付。在模块目录下执行：
+> ```bash
+> python3 -c "import openpyxl;ws=openpyxl.load_workbook('docs/test.cases.yunxiao.xlsx').active;h=[c.value for c in ws[1]];i=h.index('标题');bad=[(r[0],r[i]) for r in ws.iter_rows(min_row=2,values_only=True) if r[0] and (str(r[i]).count('-')!=2 or str(r[i]).endswith('测试') or '+' in str(r[i]) or '（' in str(r[i]))];print('标题不合规:',bad or '无')"
+> ```
+
 **双向同步（强制）**：`test.cases.md` 与 `test.plan.md` 逐条一一对应、双向同步——计划增删用例或改标题/Covers/Difficulty，清单表同步；清单表修正亦回写计划；Phase 2 生成 spec、Phase 3 修复复跑导致状态变化时，必须回写清单表状态列。二者不一致视为交付未完成。
 
 ## Phase 2 — Generator（playwright-test-generator 代理）
 
-按 suite 串行派发；要求**每完成一个用例立即 generator_write_test 落盘**；项目内已有 spec 助手（如 `itemSelect`/`cellByTitle`/`clickWhenSettled`/`openOwnOptions` 类函数）优先直接复制改造，没有则按 generator 代理内的模板新建；**spec 不含登录步骤，且必须从 `frontend.fixtures_session` 导入 `test` / `expect`**（1.0.0：整次运行一个浏览器进程、一角色一窗口；默认 `page` = 第一个角色，其他角色 `await pages('<ROLE>')`；每条用例开头 `openModule(page, 路由)`；多角色联动用例按用例步骤顺序逐个操作角色窗口，禁止跨角色 `Promise.all`；用例结尾不 close、不清理数据）。**联动 suite（形态 C：API 铺因 → UI 触发 → 双验证复查 API OR DB，任一通过即过）**生成规则见 `playwright-test-generator.md` 的 Cross-module Linkage Cases 节；`assertEither` OR 模板、`readTenantId` 解包、DB before 快照 `.catch` 退化等参考实现见插件 `references/linkage-assert-either.md`；DB 查询用 init 生成的 `db_verify.helper`（`queryRow(s)` 强制 tenant_id + deleted 过滤，凭据只从 `.env.e2e.local` 读）（项目内若已有跑绿的联动 spec 与 `_db.ts`/`_helpers.ts`，优先参照项目内的）。DB 分支独立可用性用 `E2E_SIMULATE_API_FAIL=1` 实证。
+按 suite 串行派发；要求**每完成一个用例立即 generator_write_test 落盘**；项目内已有 spec 助手（如 `itemSelect`/`cellByTitle`/`clickWhenSettled`/`openOwnOptions` 类函数）优先直接复制改造，没有则按 generator 代理内的模板新建；**spec 不含登录步骤，且必须从 `frontend.fixtures_session` 导入 `test` / `expect`**；**`test()` 标题逐字 = `TC-xx <docs/test.cases.md 用例名称>`**（参数化用例 `TC-xx <参数值> <第三段>`），不加括号细节——标题唯一真源是 cases.md，要补细节先改它（1.2.1）（1.0.0：整次运行一个浏览器进程、一角色一窗口；默认 `page` = 第一个角色，其他角色 `await pages('<ROLE>')`；每条用例开头 `openModule(page, 路由)`；多角色联动用例按用例步骤顺序逐个操作角色窗口，禁止跨角色 `Promise.all`；用例结尾不 close、不清理数据）。**联动 suite（形态 C：API 铺因 → UI 触发 → 双验证复查 API OR DB，任一通过即过）**生成规则见 `playwright-test-generator.md` 的 Cross-module Linkage Cases 节；`assertEither` OR 模板、`readTenantId` 解包、DB before 快照 `.catch` 退化等参考实现见插件 `references/linkage-assert-either.md`；DB 查询用 init 生成的 `db_verify.helper`（`queryRow(s)` 强制 tenant_id + deleted 过滤，凭据只从 `.env.e2e.local` 读）（项目内若已有跑绿的联动 spec 与 `_db.ts`/`_helpers.ts`，优先参照项目内的）。DB 分支独立可用性用 `E2E_SIMULATE_API_FAIL=1` 实证。
 
 **代码三轮检查**：
 1. `cd <e2e_root> && npx tsc --noEmit --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom <test_dir>/<模块>/*.spec.ts`（在 e2e_root 下才能解析到 `@playwright/test` 类型；devDependencies 需含 `@types/node` + `typescript`——init 已生成，老工程 `npm i -D @types/node@20 typescript@^5`，否则 `Cannot find name 'process'` 满屏）
@@ -291,9 +296,10 @@ DB 验证: <ok host/库名 | 本次不可用（原因），已退化 API-only>
 | **设计文档（plan / cases / xlsx / linkage）写到模块根、报告覆盖写单文件 `test.report.md`、回归模式只打终端不留档** | 违反 1.2.0 模块目录布局：设计资产在 `<模块>/docs/`，报告在 `<模块>/reports/<yyyyMMdd-HHmm>-<test\|regress>.md` 每次新建不覆盖，回归与测试都落盘；spec 留模块根（Playwright 只认一级目录）。旧布局项目按 CHANGELOG 1.2.0 迁移段 `mv`，读不到 `docs/` 时回问而不是回退旧路径 |
 | **扫描到差异（PRD 范围、凭据格式、accounts 为空、环境不可用等）不询问就继续** | 违反「扫描即询问」强制规则；测试/回归两模式都必须先 AskUserQuestion 确认，不得自行假设或静默降级 |
 | **跨租户用例不确认账号与角色就执行** | 用户裁决：每次执行前必须问清本次用哪些账号、各自扮演什么角色、对应角色名/storageState；不得沿用上次分配或自行假定 |
-| **导入云效的用例不符合模板格式** | 必须按云效用例导入模板的 12 列与标题/目录/负责人/前置/步骤/预期格式；标题简洁、目录用半角 `|`、负责人 scc、前置编号且多租户写明租户+菜单+前置场景、步骤/预期 `【n】` 一一对应 |
+| **导入云效的用例不符合模板格式** | 必须按云效用例导入模板的 12 列与标题/目录/负责人/前置/步骤/预期格式；标题三段式 `页面-功能-场景或预期`（无裸名词 / `+` 号合并 / 括号补充，长度不限）、目录用半角 `|`、负责人 scc、前置编号且多租户写明租户+菜单+前置场景、步骤/预期 `【n】` 一一对应 |
+| **用例标题是裸名词（`项目审核`）、两步用 `+` 合并、或 spec / plan 总表标题与 cases.md 不一致（如 spec 加括号 `项目审核（UI 按钮）`）** | 标题唯一真源是 `docs/test.cases.md`：plan 总表标题列与 spec 的 `test()` 标题逐字 = `TC-xx <用例名称>`；场景细节写进第三段，不进括号；xlsx 生成后跑标题校验 |
 
-**Red Flags**：跳过 Pre-flight 直接开跑 / 跳过模式选择直接进 Planner / 扫描到差异未回问就继续 / 跨租户用例未确认账号与角色就执行 / 配置文件缺失仍凭猜测继续 / 只交付 Markdown 用例清单未交付 xlsx / 云效导入用例不符合模板格式 / 设计文档写在模块根或报告未落 `reports/`（含回归只打终端） / 子代理停滞两次仍在恢复 / 业务 spec 从 `@playwright/test` 导入 test / 用例里出现清理数据逻辑 / 宣布完成时拿不出三轮绿色运行记录 —— 停下来回到对应阶段。
+**Red Flags**：跳过 Pre-flight 直接开跑 / 跳过模式选择直接进 Planner / 扫描到差异未回问就继续 / 跨租户用例未确认账号与角色就执行 / 配置文件缺失仍凭猜测继续 / 只交付 Markdown 用例清单未交付 xlsx / 云效导入用例不符合模板格式 / 用例标题非三段式或 spec、plan 标题与 cases.md 不一致 / 设计文档写在模块根或报告未落 `reports/`（含回归只打终端） / 子代理停滞两次仍在恢复 / 业务 spec 从 `@playwright/test` 导入 test / 用例里出现清理数据逻辑 / 宣布完成时拿不出三轮绿色运行记录 —— 停下来回到对应阶段。
 
 ## 陷阱速查
 

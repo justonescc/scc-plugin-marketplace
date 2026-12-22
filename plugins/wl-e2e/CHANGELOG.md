@@ -2,6 +2,18 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
+## [1.2.1] — 2026-12-22（用例标题三段式，标题唯一真源 cases.md）
+
+来源：铁建投 73 条用例标题**中位 9 字、29 条 ≤8 字**（`项目审核` / `项目开始` / `去投标代入` 只有名词没有场景）；旧规则只写「简洁说明功能」，planner 更只有一句 "Clear, descriptive title"，无结构约束。同时发现标题漂移：spec 的 `test()` 标题带括号细节（`TC-04 项目审核（UI 按钮）`）而 cases.md 是短版，plan 总表 13 处与 cases.md 不一致。用户在三个方案（A 三段式 / B 全路径含中心 / C 行为句）中选 **A**，第三段场景或预期均可、长度不限。
+
+### 变更
+
+- **标题三段式 `<页面>-<功能>-<场景或预期>`（强制）**：半角 `-` 恰好两个、段内无 `-`；第一段取系统菜单名（与云效「目录」列末级一致），跨页面用例写模块层名（招投标详情 / 全链路 / 列表 / 库表）或 `页面A/页面B`；第二段操作或区域；第三段条件或预期（状态词用字典 label，多角色带角色）。**禁止**裸名词、`+` 号合并两步、以「测试」结尾、括号补充。长度不限。
+- **标题唯一真源 = `docs/test.cases.md` 用例名称**（= xlsx 标题）：plan 总表标题列、spec `test()` 标题逐字 = `TC-xx <用例名称>`（参数化 `TC-xx <参数值> <第三段>`），generator / healer 不得加括号细节——LINK 编号进 plan 的 Covers 列，场景细节进第三段。
+- **xlsx 生成后标题校验**：SKILL 内置一行命令（恰好两个 `-`、不以「测试」结尾、不含 `+` 与 `（`），不过关回 plan 改标题再重生成。
+- 同步位置：`SKILL.md` 云效模板第 2 条 + 计划三轮检查第 1 项 + Phase 2 标题逐字 + Common Mistakes / Red Flags；`playwright-test-planner.md` 用例块标题规则 + Forbidden patterns；`playwright-test-generator.md` / `playwright-test-healer.md` 标题逐字与改题流程。
+- 铁建投项目 config `rules_extra` R4 ② 同步；73 条标题已按新格式回改（cases.md / xlsx / plan 总表 / spec），见项目 `docs/test.cases.md`。
+
 ## [1.2.0] — 2026-12-22（模块目录分层 docs/ + reports/，回归也落盘，init 生成 README）
 
 来源：铁建投首次跑完完整流水线后用户盘点 `e2e/` 目录——init 产出 15 个文件「看着很多」，模块目录里 12 个 spec、4 份文档、1 份报告、1 个运行产物目录平铺在一起分不清「计划 / 用例 / 代码」；且流水线的「回归 / 测试」两模式产物混在同一层。用户裁决（2026-12-22）：**init 不砍文件、加 README 让目录自解释**（auth 两个 spec 不合并）；**模块内 `docs/` + `reports/` 分层**（模块自包含，不另起顶层平行树）；先改插件推 GitHub、再迁移项目。
