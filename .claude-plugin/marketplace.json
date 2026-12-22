@@ -8,7 +8,7 @@
     {
       "name": "wl-e2e",
       "source": "./plugins/wl-e2e",
-      "description": "Playwright E2E 测试流水线 v1.1.1:Linkage Miner → Planner → Generator → Healer 四代理串行;先问「回归 / 测试」;多角色登录(一角色一窗口)、凭据按目标库分套(<DB> 占位符,切库一个变量切账号+登录态+DB)、init 探测多租户;Web 地址唯一来源 .env.e2e.local(扫描值只作候选不进代码兜底);整次运行一个浏览器、DB 直查默认开启、数据保留不清理;含 /wl-e2e:init 项目初始化与三层配置;支持 e2e_root 独立子目录布局(monorepo / 前端锁 Node 14);依赖 playwright-test MCP(Playwright 自带,init 自动探测)"
+      "description": "Playwright E2E 测试流水线。/wl-e2e:init 一键初始化项目 e2e/ 目录（探测登录链路 / 多租户 / DB，生成 config、fixture 与项目级 playwright-test MCP 注册）；e2e-test-pipeline 技能编排「联动挖掘 → 计划 → 生成 → 修复」四个串行子代理，每阶段三轮检查、防停滞纪律，先问回归 / 测试两种模式，支持多角色登录、按目标库切换凭据与登录态、DB 直查双验证（API OR DB），计划阶段同步产出云效用例 Excel；yunxiao-import-cases 技能把用例同步到云效用例库（新增 / 更新 / 删除）。触发：E2E 测试、Playwright 测试计划、生成或修复 spec、回归、初始化 e2e、导入云效用例。"
     },
     {
       "name": "wechat-publisher",

@@ -2,6 +2,21 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
+## [1.1.1] — 2026-12-22 追加（描述精简 + 文档修正，未升版本号）
+
+来源：盘点插件目录时发现 `plugin.json` 的 description 已膨胀到 854 字——每版追加的规则都往里塞（`roles.ts` 读取方式、`<DB>` 占位符、env 变量名、`.mcp.json` 位置、Excel 12 列表头、带日期的追加说明），这些都是实现细节，在 `SKILL.md` / `init.md` / 本文件里已有完整版本，而 description 每次会话都进系统提示；`marketplace.json` 的描述还带着 `v1.1.1:` 版本前缀与「前端锁 Node 14」这类过时表述。
+
+### 变更
+
+- **`plugin.json` description 854 → 358 字**：只保留三个入口（`/wl-e2e:init` / `e2e-test-pipeline` / `yunxiao-import-cases`）、核心能力与触发词。删掉的细节全部已在 `SKILL.md`（负责人 `scc` L196、Excel 格式要求 L277、`<DB>` 切库 L20）、`init.md`（多租户 B14 L66）与本文件中。触发不受影响——三个入口靠各自 frontmatter 的 description，`plugin.json` 这段只做展示。
+- **`marketplace.json` description 与 `plugin.json` 统一为同一份文本**：去掉 `v1.1.1:` 版本前缀（version 已有独立字段，写在描述里必漂移）、`<DB>` 占位符 / `.env.e2e.local` 等实现细节、「前端锁 Node 14」过时表述。此后改一处复制到另一处。
+- **`SKILL.md` Common Mistakes 修正**：「导入云效的用例不符合模板格式」一条写「11 列」，与 R1 及同文件「表头（12 列，固定顺序）」矛盾，统一为 12。
+
+### 已验证
+
+- 两份 JSON 可解析；`claude plugin validate` 通过（警告均为既有项：`author` 缺失、无 LICENSE、无 icon、3 个 `.DS_Store` 未跟踪且已 ignore，与本次无关）。
+- 已安装副本在 `cache/scc-plugin-marketplace/wl-e2e/1.1.1`（commit d1d9fed），**源码改动要 commit 后 `claude plugin update wl-e2e` 才会生效**。
+
 ## [1.1.1] — 2026-12-21（同日追加规则，用户裁决）
 
 > 以下为 1.1.1 发布后同日追加的强制规则，已写入 `skills/e2e-test-pipeline/SKILL.md`（Phase 1 章节与 Common Mistakes / Red Flags），并同步到项目 config `rules_extra` 与用户长期记忆；未升版本号（沿用当前安装）。
