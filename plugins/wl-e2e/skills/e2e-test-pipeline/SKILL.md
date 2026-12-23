@@ -39,6 +39,8 @@ spec **不挪进子目录**：`playwright.config.ts` 的 `moduleProjects()` 只�
 
 配置里 `${ENV_NAME}` 引用的敏感值从 **e2e_root 下**的 `.env.e2e.local` 解析后使用，不写进任何落盘 spec。
 
+**文档职责划分（用户裁决 2026-12-22）**：`docs/test.plan.md` 只写测试计划相关内容（轮次记录、角色与账号映射、用例→spec 映射、关键定位器、API 断言端点、Difficulty、Coverage Matrix）；执行期差异台账、执行期降级记录、失败归因、执行轮次汇总、复盘与提缺陷决策一律写进每次执行产出的 `<test_dir>/<模块>/reports/<yyyyMMdd-HHmm>-<test|regress>.md`（每次新建、不覆盖），不得写进 plan。
+
 ## 模式选择（**强制首步，必做**）
 
 技能被调用后，**必须先用 AskUserQuestion 让用户选择模式**，再继续任何后续步骤（1.0.0 起两模式，用户裁决 2026-12-21）：
