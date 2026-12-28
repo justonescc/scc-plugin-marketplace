@@ -1,15 +1,15 @@
 ---
 name: e2e-test-pipeline
-description: Use when the user asks to run existing Playwright E2E tests, create a Playwright E2E test plan, generate E2E test files, or heal failing E2E tests for a web module (e.g. a business CRUD module under src/views), or asks for the complete E2E pipeline 测试计划+生成测试+修复 with three-pass verification (检查3次). Requires project config .claude/playwright-test.config.yaml in the working directory (run /wl-e2e:init first if missing).
+description: Use when the user asks to run existing Playwright E2E tests, create a Playwright E2E test plan, generate E2E test files, or heal failing E2E tests for a web module (e.g. a business CRUD module under src/views), or asks for the complete E2E pipeline 测试计划+生成测试+修复 with fixed three-round PRD/code exploration in planning (计划固定三轮) and configurable full-run rounds after generation/fix via E2E_RUN_ROUNDS (default 1). Requires project config .claude/playwright-test.config.yaml in the working directory (run /wl-e2e:init first if missing).
 ---
 
 # E2E Test Pipeline（Linkage Miner → Planner → Generator → Healer）
 
 ## Overview
 
-四个专家子代理**严格串行**执行（共用一个有头 chromium 会话，绝不能并行），每个阶段结束时做**三轮检查**。核心教训（实测来源：2026-09 采购类合同模块全流程首批试点）：子代理流在浏览器重页面上会停滞，下述防停滞纪律是强制的，不是建议。
+四个专家子代理**严格串行**执行（共用一个有头 chromium 会话，绝不能并行）；**探索 PRD + 代码、生成计划的阶段固定做三轮检查**，**代码生成与修复阶段的全量运行验证轮次由配置 `E2E_RUN_ROUNDS` 决定（默认 1）**。核心教训（实测来源：2026-09 采购类合同模块全流程首批试点）：子代理流在浏览器重页面上会停滞，下述防停滞纪律是强制的，不是建议。
 
-「三轮」按阶段含义不同：**计划**三轮 = 三项内容检查（覆盖度/定位器/依赖）；**代码**三轮 = 三项内容检查（tsc/API 核对/陷阱）；**修复**三轮 = 三次独立的全量运行验证。
+**轮次口径（2026-12-28 用户裁决）**：**计划三轮** = 固定 3 轮、不可配，探索 PRD + 源码的迭代检查（第 1 轮五类覆盖度、第 2 轮定位器与断言真实性、第 3 轮依赖顺序与收口）；**代码检查** = 单次三项静态检查（tsc/API 核对/陷阱），不重复三轮；**执行验证轮次** = 读 `<e2e_root>/.env.e2e.local` 的 `E2E_RUN_ROUNDS`（与 `E2E_HEADLESS` 同处「可选：环境覆盖」段；留空或 1 = 跑一次全量绿即交付，设 3 = 连续三轮全量绿）。
 
 **关联需求覆盖（用户已固化的优先级规则）**：PRD 里的逻辑/联动（REQ）优先做成用例；PRD 未覆盖的逻辑/联动，用后端代码挖掘出的联动关系（LINK）作为用例来源补充。两者都必须进计划的 Coverage Matrix，不得以「PRD 未写」为由跳过 LINK 条目。Phase 0 联动挖掘产出 `<test_dir>/<模块>/docs/linkage.map.md` 落盘资产。
 
@@ -229,10 +229,20 @@ DB 验证: <ok host/库名 | 本次不可用（原因），已退化 API-only>
 
 提示词必备要素：**以源码为准**（列表/表单/详情组件 + API 目录）、浏览器只做轻量验证（**严禁打开重型新增抽屉**，曾致连续三次流式停滞）、seed 优先用现成的 `<test_dir>/seed.spec.ts`（存在时）、计划存 `<test_dir>/<模块>/docs/test.plan.md`（含用例→spec 文件映射、依赖顺序、API 断言、Difficulty；`docs/` 不存在先建）。**输入含 Phase 0 联动资产**：每条用例带 `Covers: REQ-xx/LINK-xx`（REQ 编号允许直接用项目测试指南的用例编号，如 `TC-PRJ-01`，便于双向对照），计划末尾出 **Coverage Matrix**（REQ/LINK → 承接用例 双向可追溯；禁止以「需构造数据/高风险」自行标 E2E-N/A，标 N/A 必须先 AskUserQuestion 经用户裁决；项目内已有已验证 plan 时参照其 §Coverage Matrix）。跨模块 / 跨角色联动用例单独成 suite（形态 C，见 Generator 节）。**多角色项目（`login.accounts` 多于一个）**：每条用例的步骤必须标角色（`[A]` / `[B]`），联动用例的步骤**严格按业务先后顺序写**（如 A 建计划 → A 发布 → B 去投标 → A 审批），不得为了"并行"调换顺序；数据依赖只写「谁创建、谁消费」，**不写清理**（数据保留，用户裁决 2026-12-21：只有删除类用例本身会删自己造的数据）；seed 命名统一带本次运行前缀 `e2e{MMdd-HHmm}-`（唯一名约束靠它规避），不复用历史数据。
 
-**计划三轮检查**：
-1. **覆盖度**：源码里的按钮/操作/API 是否都有用例，有无臆造功能；**Coverage Matrix 无遗漏行**（每条 REQ/LINK 都有承接用例或 N/A 标注）；**每条标题符合三段式**（页面-功能-场景或预期，见云效模板第 2 条：无裸名词 / `+` 号合并 / 括号补充，第一段取菜单名）
-2. **定位器真实性**：计划引用的 placeholder/label 是否已在组件源码 grep 核实
-3. **依赖与顺序**：数据依赖（谁创建、谁消费；**不清理**）、执行顺序（workers=1 按文件名字母序；联动用例内部步骤严格按业务顺序、每步标角色）、API 端点拼写、seed 前缀
+**计划三轮检查（探索 PRD + 代码，必须跑满 3 轮，每轮修完再进下一轮）**：
+
+计划用例必须同时覆盖以下**五类**（缺一类不得进入下一轮；逐条对照 PRD 全部章节与当前前后端代码，不得只按页面按钮列功能点）：
+1. **功能能跑通**：每个菜单/按钮/入口/API 的正向主流程（谁操作、什么数据、产生什么结果与回写）。
+2. **算得对**：计算口径、精度与四舍五入、费率/档位匹配与快照、余额/累计/可开票余额/按月汇总期初期末等式、金额前后差值；预期写 PRD 明确值，禁止自证断言。
+3. **拦得住 / 不**：校验拦截、错误文案与业务码、幂等（不重复生成）、权限与租户隔离，以及「审批照常成功但不扣费」这类**不产生副作用**的分支。
+4. **边界和空态对不对**：边界值（上限/下限/0/超位数/时间倒挂）、重复作废或重复登记、空列表/空筛选/空导出提示、无流水/无账户展示、超批量上限拒绝、临时配置与造数复原。
+5. **完整流程**：至少 1 条从业务起点到终点、跨角色 / 跨页面 / 跨接口的全链路用例（R7④），不得只用存量单据覆盖末端动作。
+
+| 轮次 | 检查对象 | 通过判据 |
+|---|---|---|
+| 第 1 轮 | **五类覆盖度**：逐条 PRD（含 §业务规则 / 校验 / 错误文案 / 场景）+ 源码按钮/操作/API + 既有用例三方对照，逐类列缺口并补齐用例与 Coverage Matrix | 五类均有承接用例；Coverage Matrix 无遗漏行（每条 REQ/LINK 有承接用例或经回问的 N/A）；每条标题符合三段式（页面-功能-场景或预期，见云效模板第 2 条） |
+| 第 2 轮 | **定位器与断言真实性**：计划引用的 placeholder/label/按钮/抽屉/错误文案逐条源码 grep 核实；断言是否写 PRD 明确预期值而非数据库自洽自证 | 无臆造定位器、无自证断言；PRD 与代码冲突已按 R2 回问并按代码事实落案 |
+| 第 3 轮 | **依赖与顺序 + 收口**：数据依赖（谁创建、谁消费；**不清理**）、执行顺序（workers=1 按文件名字母序；联动用例内部步骤严格按业务顺序、每步标角色）、API 端点拼写、seed 前缀、临时配置复原 | cases.md 主表行数 == plan 映射表行数 == xlsx 行数；每个编号进 Coverage Matrix；spec 标题逐字一致 |
 
 **停滞回退**：Planner 停滞两次 → 主会话直接按源码产出计划（grep 组件结构 + API 文件，浏览器只轻量验证路由），不再依赖子代理；**主会话接管同样必须产出并双向同步 `test.cases.md`，不得因回退省略**。
 
@@ -275,7 +285,7 @@ DB 验证: <ok host/库名 | 本次不可用（原因），已退化 API-only>
 
 按 suite 串行派发；要求**每完成一个用例立即 generator_write_test 落盘**；项目内已有 spec 助手（如 `itemSelect`/`cellByTitle`/`clickWhenSettled`/`openOwnOptions` 类函数）优先直接复制改造，没有则按 generator 代理内的模板新建；**spec 不含登录步骤，且必须从 `frontend.fixtures_session` 导入 `test` / `expect`**；**`test()` 标题逐字 = `TC-xx <docs/test.cases.md 用例名称>`**（参数化用例 `TC-xx <参数值> <第三段>`），不加括号细节——标题唯一真源是 cases.md，要补细节先改它（1.2.1）（1.0.0：整次运行一个浏览器进程、一角色一窗口；默认 `page` = 第一个角色，其他角色 `await pages('<ROLE>')`；每条用例开头 `openModule(page, 路由)`；多角色联动用例按用例步骤顺序逐个操作角色窗口，禁止跨角色 `Promise.all`；用例结尾不 close、不清理数据）。**联动 suite（形态 C：API 铺因 → UI 触发 → 双验证复查 API OR DB，任一通过即过）**生成规则见 `playwright-test-generator.md` 的 Cross-module Linkage Cases 节；`assertEither` OR 模板、`readTenantId` 解包、DB before 快照 `.catch` 退化等参考实现见插件 `references/linkage-assert-either.md`；DB 查询用 init 生成的 `db_verify.helper`（`queryRow(s)` 强制 tenant_id + deleted 过滤，凭据只从 `.env.e2e.local` 读）（项目内若已有跑绿的联动 spec 与 `_db.ts`/`_helpers.ts`，优先参照项目内的）。DB 分支独立可用性用 `E2E_SIMULATE_API_FAIL=1` 实证。
 
-**代码三轮检查**：
+**代码检查（单次三项，不重复三轮）**：
 1. `cd <e2e_root> && npx tsc --noEmit --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom <test_dir>/<模块>/*.spec.ts`（在 e2e_root 下才能解析到 `@playwright/test` 类型；devDependencies 需含 `@types/node` + `typescript`——init 已生成，老工程 `npm i -D @types/node@20 typescript@^5`，否则 `Cannot find name 'process'` 满屏）
 2. 对照计划逐条核对步骤与 API（特别：`update` 要排除 `update-status`；waitForResponse 必须在动作**前**注册）
 3. UI 库/表格库陷阱复查 → 逐条对照本 skill 目录 `known-traps.md` + 配置里的 `traps_extra`
@@ -291,7 +301,7 @@ DB 验证: <ok host/库名 | 本次不可用（原因），已退化 API-only>
 
 先实跑全量收集失败（`--reporter=line`），把失败清单 + `<e2e_root>/<test_dir>/<模块>/test-results/*/error-context.md` 磁盘路径交给 healer，并写入防停滞纪律与已知陷阱表。要求：只修定位器/等待/文案，**不得弱化断言**；修一个用例立刻单跑验证（`-g "用例名"`）。
 
-**三轮验证**：修复后全量绿 → 再全量绿一次 → 主会话独立复跑一次绿。偶发抖动（如 hover 未展开）不许靠重跑糊弄，加重试机制根治。
+**执行验证（配置轮次 `E2E_RUN_ROUNDS`，默认 1）**：从 `<e2e_root>/.env.e2e.local` 读取 `E2E_RUN_ROUNDS`（与 `E2E_HEADLESS` 同处；留空按 1 处理），生成或修复后按该轮次连续跑全量，每轮都必须全量绿才交付；设 3 即恢复原先三轮全量。偶发抖动（如 hover 未展开）不许靠重跑糊弄，加重试机制根治。
 
 ## 防停滞纪律（所有阶段强制）
 
@@ -317,10 +327,10 @@ DB 验证: <ok host/库名 | 本次不可用（原因），已退化 API-only>
 | 四个 suite 并行派发生成代理 | 共用单浏览器会话，互相打架 |
 | 生成后直接交付不跑 tsc | `await` 层级错误这类低级 bug 混进去 |
 | 计划里写臆造的 placeholder | 首轮大面积失败 |
-| 只跑一轮全量就宣布完成 | 偶发抖动被掩盖 |
+| 计划阶段只做一轮覆盖度检查就交付（没跑满探索 PRD+代码三轮） | 功能跑通以外的算得对、拦得住/不、边界空态、完整流程缺口会被漏掉（supplier-fee 首次仅 38 条即此因） |
 | **跳过模式选择直接开干** | 用户要的是回归结果却跑了 Plan→Generate 浪费数分钟；或用户只要报告结果被自动修复 |
 | **回归模式 / 用户选「只出报告」却进了 Phase 3** | 用户没选「修」，结果被自动修复，越权 |
-| **修复后没复跑两次就交付** | 与生成模式相同：三轮验证不可省 |
+| **生成或修复后不按 `E2E_RUN_ROUNDS` 跑够全量验证就交付** | 默认 1 轮全量绿是硬要求；`E2E_RUN_ROUNDS=3` 时须连续三轮全量绿 |
 | **跳过 Phase 0 直接 Planner**（生成模式且 linkage.map.md 缺失、backend 可用时） | 跨模块联动永远测不到，Coverage Matrix 无 LINK 行可追溯 |
 | **以「PRD 未写」为由跳过 LINK 条目** | 违反用户固化优先级规则：REQ 优先、LINK 必须补充进 Coverage Matrix |
 | **环境慢窗口把连环超时当用例缺陷修** | 先探环境延迟（Pre-flight 第 7 条），环境级失败（全部超时、无断言/定位错误）择时重跑或 `--retries=2`，别乱改用例 |
@@ -341,7 +351,7 @@ DB 验证: <ok host/库名 | 本次不可用（原因），已退化 API-only>
 | **重新对比 PRD 只拿新旧 PRD 互比、不拿当前代码核既有用例（或 PRD 与代码冲突时按 PRD 写）；用例「测什么」变了却还就地改、不废弃换号** | 三方对照、代码为主：新 PRD ↔ 既有用例 ↔ 当前代码，冲突以代码为准并按 R2 回问；既有用例每条都重核定位器 / 状态 / 接口。处置三选一：测什么没变 → 就地改保留编号；测什么变了 → 旧号 ⛔ 废弃 + 新号新建；功能移除 → 整组 ⛔ |
 | **以「需构造数据 / 高风险改动基线 / 环境基线已满足」为由主动标 E2E-N/A、跳过需求或只测空态；造数 API 受阻后不回问就复用存量单据** | 违反「禁止主动降级」硬红线：造数受阻必须先 AskUserQuestion 回问用户裁决拆解造数路径或调整范围，不得静默降级；计划 / 用例 / spec 必须与 PRD+文档逐条严格对应 |
 | **用自证断言替代 PRD 预期值（如只断 `rate>0` 再用流水自带 `rate` 反算金额），或 Healer 为修红弱化断言；模块缺至少 1 条全链路用例 + spec** | 违反「禁止断言放松 + 至少 1 条全链路用例」硬红线：断言必须写 PRD 明确预期（命中哪一档、具体金额/费率快照）；Healer 只修定位器/等待/文案；全链路用例须从业务起点串到终点，不得只用存量单据覆盖末端动作 |
-**Red Flags**：跳过 Pre-flight 直接开跑 / 跳过模式选择直接进 Planner / 扫描到差异未回问就继续 / 跨租户用例未确认账号与角色就执行 / 配置文件缺失仍凭猜测继续 / 只交付 Markdown 用例清单未交付 xlsx / 云效导入用例不符合模板格式 / 用例标题非三段式或 spec、plan 标题与 cases.md 不一致 / 重新对比 PRD 另开补充章节或平行文件、三处行数对不上 / 设计文档写在模块根或报告未落 `reports/`（含回归只打终端） / 子代理停滞两次仍在恢复 / 业务 spec 从 `@playwright/test` 导入 test / 用例里出现清理数据逻辑 / 宣布完成时拿不出三轮绿色运行记录 / 主动把 PRD 需求标 E2E-N/A 或只测空态 / 造数受阻不回问就复用存量单据 / 用自证断言替代 PRD 预期值或 Healer 弱化断言 / 模块缺至少 1 条全链路用例与 spec —— 停下来回到对应阶段。
+**Red Flags**：跳过 Pre-flight 直接开跑 / 跳过模式选择直接进 Planner / 扫描到差异未回问就继续 / 跨租户用例未确认账号与角色就执行 / 配置文件缺失仍凭猜测继续 / 只交付 Markdown 用例清单未交付 xlsx / 云效导入用例不符合模板格式 / 用例标题非三段式或 spec、plan 标题与 cases.md 不一致 / 重新对比 PRD 另开补充章节或平行文件、三处行数对不上 / 设计文档写在模块根或报告未落 `reports/`（含回归只打终端） / 子代理停滞两次仍在恢复 / 业务 spec 从 `@playwright/test` 导入 test / 用例里出现清理数据逻辑 / 计划阶段没跑满固定三轮 或 宣布完成时拿不出满足 `E2E_RUN_ROUNDS`（默认 1）的全量绿色运行记录 / 主动把 PRD 需求标 E2E-N/A 或只测空态 / 造数受阻不回问就复用存量单据 / 用自证断言替代 PRD 预期值或 Healer 弱化断言 / 模块缺至少 1 条全链路用例与 spec —— 停下来回到对应阶段。
 
 ## 陷阱速查
 

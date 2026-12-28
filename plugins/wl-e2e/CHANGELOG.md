@@ -16,6 +16,7 @@
 
 - 新增 R7「PRD 严格对应 + 禁止主动降级与断言放松 + 至少 1 条全链路用例」硬红线（起因：supplier-fee 模块主动标 LINK-06 为 E2E-N/A、造账单 API 500 后复用存量单据并放松为自证断言）。
 - 把项目级 `rules_extra` R1–R7 整合为**插件级全局强制原则**，写入 `e2e-test-pipeline/SKILL.md` 与四个 `agents/*.md`（Linkage Miner / Planner / Generator / Healer），并在 `config-defaults.yaml` 头部声明：对 `/wl-e2e:init` 初始化的所有项目自动生效，项目 config 的 `rules_extra` 只允许补充或加严，不得豁免、弱化或改写。
+- **轮次口径调整（用户裁决）**：计划阶段（探索 PRD + 代码）**固定 3 轮、不可配**，覆盖度升级为「五类」——功能能跑通 / 算得对 / 拦得住或不 / 边界和空态对不对 / 完整流程，逐轮修完再进下一轮；**代码执行与修复验证的全量轮次改为配置项 `E2E_RUN_ROUNDS`**（放在 `env-local-template.env` 中与 `E2E_HEADLESS` 同处的「可选：环境覆盖」段，默认 1，设 3 恢复三轮全量）。同步 `SKILL.md`（Overview、计划三轮检查、代码检查、执行验证、Common Mistakes、Red Flags、description）、`agents/playwright-test-planner.md`、`commands/init.md`、`references/env-local-template.env`。起因：supplier-fee 首轮按页面按钮只产出 38 条功能骨架用例，三轮全量 PRD+代码检查后补出 26 条计算口径 / 拦截 / 边界空态用例。
 
 ## [1.2.3] — 2026-12-22（云效「目录」列机械规则：跟标题第一段走，跨页面进 `<模块>-跨模块`）
 
