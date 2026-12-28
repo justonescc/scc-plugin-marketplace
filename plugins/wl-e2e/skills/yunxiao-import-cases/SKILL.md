@@ -32,7 +32,7 @@ python3 <skill>/scripts/manage_cases.py --list-repos
 - **删除（remove）**：按 test.cases 字段找到已有用例，删除
 
 ### 步骤 3：让用户指定 xlsx 路径
-用 AskUserQuestion 问 xlsx 绝对路径（默认可提示 `e2e/<模块>/docs/test.cases.yunxiao.xlsx`——1.2.0 起设计资产在模块的 `docs/` 子目录，如 `e2e/erp-tender/docs/test.cases.yunxiao.xlsx`——让用户确认或修改）。确认文件存在、表头 12 列、编号唯一，并跑 3.2 的目录校验（不过关先修 xlsx 再往下）。
+用 AskUserQuestion 问 xlsx 绝对路径（默认可提示 `e2e/<模块>/docs/test.cases.yunxiao.xlsx`——1.2.0 起设计资产在模块的 `docs/` 子目录——让用户确认或修改）。确认文件存在、表头 12 列、编号唯一，并跑 `scripts/gen_cases_xlsx.py <模块目录> --check-only` 做全量校验（标题 / 步骤 / 目录，见 3.2；不过关先修 xlsx 再往下）。若需从 `docs/test.cases.md` 重新生成 xlsx，直接跑 `python3 -I <skill>/scripts/gen_cases_xlsx.py <模块目录>`（映射读项目 config 的 `yunxiao.case_dirs`）。
 
 ### 步骤 4：dry-run（只读预演）
 ```bash
@@ -60,7 +60,7 @@ python3 <skill>/scripts/verify.py --repo <选定库> --expect <xlsx用例数>
 
 ### 3.1 「目录」列怎么填（生成侧规则，导入前校验；用户裁决 2026-12-22 方案 B）
 
-目录 = **标题第一段「页面」机械决定的菜单路径**，半角 `|` 分层，不做兜底：
+目录 = **标题第一段「页面」机械决定的菜单路径**，半角 `|` 分层，不做兜底；映射表按项目系统菜单配置在项目 config 的 `yunxiao.case_dirs` 里（下表仅为示例，不硬编码进插件）：
 
 | 标题第一段 | 目录 |
 |---|---|

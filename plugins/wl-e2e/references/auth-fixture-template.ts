@@ -134,8 +134,9 @@ export async function login(page: Page, opts: LoginOptions = {}): Promise<void> 
   await page.locator(PASSWORD_INPUT).fill(password)
 
   // 项目额外登录步骤（config: login.extra）——滑块验证码、短信验证码等。
-  // 需要识别图片的滑块（如 AJ-Captcha blockPuzzle）：底图与拼块小图做模板匹配定位缺口 x，
-  // 按人手节奏拖动拖柄；后端只校验最终落点。完整实现参照项目内已有 auth fixture。
+  // 验证码决策树（跨项目通用）：① 先探测后端校验开关；② 后端不校验时用 page.route 放行校验接口，
+  // 返回该接口真实响应包装（注意可能是裸业务响应，不是统一 CommonResult）；③ 后端开启校验则做真实识别
+  // （底图与拼块小图模板匹配定位缺口 x，按人手节奏拖动）。定位器加 :visible 避开隐藏 tab 的表单副本。
   // 若额外步骤在点击「登录」之后触发（弹窗式），把 submit 放到 extraLoginSteps 之前处理。
   await extraLoginSteps(page, maxRetries)
 

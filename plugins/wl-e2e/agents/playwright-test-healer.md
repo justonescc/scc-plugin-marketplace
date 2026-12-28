@@ -52,6 +52,11 @@ You may NOT make any of these changes to an assertion solely to turn red → gre
    `toContainText('')` because the app now renders something else and you have not verified the new
    value is actually correct.
 5. **Removing assertions**: deleting a failing assertion outright because "it's flaky".
+6. **Assertion-density padding**: adding an enumeration-wide `toContain`, truthy check, or `void`
+   call to reach green instead of asserting the PRD-specified value. Before delivery, verify
+   `expect` count **≥ step count − 1** for every repaired case (same check as the Generator).
+7. **Unrestored controlled DB writes**: writing to a business DB without an authorization switch +
+   allowlist, parameterized SQL, and `test.afterEach` / `finally` restoration of snapshots.
 
 ## What a legitimate repair looks like
 

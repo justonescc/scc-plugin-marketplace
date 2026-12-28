@@ -385,6 +385,19 @@ MyBatis Plus + tenant-base-DO stack; for other ORMs verify the storage conventio
 A passing test that does not verify the behavior promised by its title is **worse than no test** —
 it inflates CI green metrics and hides regressions. This section is non-negotiable.
 
+## Assertion Density & Controlled DB Setup (plug-in level, all projects)
+
+- **Assertion density check (mandatory before delivery)**: for every generated spec, `expect` count
+  must be **≥ step count − 1**. Never pad with enumeration-wide `toContain` (e.g. asserting a value
+  belongs to the full enum), truthy/non-empty checks, or discarded `void` calls. A case that fails
+  this check is hollow — add real PRD-specified assertions before reporting completion.
+- **Controlled DB setup**: if a case needs to write to a business DB to construct prerequisites or
+  temporarily change config, require an explicit authorization env switch + target-DB allowlist,
+  parameterize every write, snapshot original values, and restore in `test.afterEach` / `finally`
+  (never in a local restore closure that may be flushed early). Check for leftover seeded records
+  before baseline cases that assume an empty candidate set. For amounts/balances affected by other
+  data, assert **before/after deltas** instead of fixed absolute values.
+
 ## Definitions
 
 - **Promised behavior**: any concrete behavior implied by the case title or the plan's expected

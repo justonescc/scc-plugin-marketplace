@@ -81,6 +81,11 @@
 | `db_verify.cred_source` | string | 见默认值 | 只写「凭据在哪」的指引（`.env.e2e.local` 的 `E2E_DB_URL_TEST` / `E2E_DB_URL_PREPROD` / `E2E_DB_USER` / `E2E_DB_PASS`），不放连接串本体 |
 | `db_verify.notes` | string | 空 | 驱动/只读账号/状态列存储格式（枚举名 vs 数字码）/ 哪些表是跨租户表（查询时传归属租户）等备注 |
 | `traps_extra` | string[] | `[]` | 项目专属陷阱，与 `known-traps.md` 一并粘给代理 |
+| `yunxiao.case_dirs` | object | `{}` | 云效用例「目录」列映射：`{ "<页面>": "<中心>|<页面>" }`，由 `gen_cases_xlsx.py` 读取，按标题第一段机械决定；按系统菜单填，不硬编码在插件里 |
+| `yunxiao.cross_dir` | string | `<模块>-跨模块` | 跨页面 / 模块层名用例的目录（可含 `<模块>` 占位符） |
+| `yunxiao.label` | string | 空 | xlsx「标签」列（迭代标识） |
+| `yunxiao.owner` | string | `scc` | xlsx「负责人」列默认值 |
+| `yunxiao.priority` / `yunxiao.type` | string | `P1` / `自动化测试` | xlsx「优先级」/「类型」列固定值（云效字段选项） |
 
 ## `${ENV_NAME}` 引用、`<DB>` 占位符与 `.env.e2e.local`
 

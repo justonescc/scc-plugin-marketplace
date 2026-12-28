@@ -131,5 +131,15 @@ db_verify:
   cred_source: "e2e_root/.env.e2e.local（init 从后端 application-<profile>.yaml 的 spring.datasource.dynamic.datasource.* 预填；不落其他文件）"
   notes: ""            # 备注：驱动、只读账号建议、状态列存储格式（枚举名 vs 数字码）、哪些表是跨租户表（查时要传归属租户）
 
+# ---- 云效用例表生成（可选，供 skills/yunxiao-import-cases/scripts/gen_cases_xlsx.py 读取）----
+# 目录映射按系统菜单填写，不硬编码在插件里；标题第一段机械决定目录，跨页面用例进 cross_dir
+yunxiao:
+  case_dirs: {}                 # { "<页面>": "<中心>|<页面>" }；留空时脚本按标题第一段兜底并提示补齐
+  cross_dir: "<模块>-跨模块"     # 跨页面 / 模块层名用例目录，可含 <模块> 占位符
+  label: ""                     # 标签列（迭代标识，如 <模块>E2E）
+  owner: scc                    # 负责人列默认值
+  priority: P1                  # 优先级列（云效选项 P0/P1/P2/P3）
+  type: 自动化测试               # 类型列（云效选项之一，不得留空）
+
 # ---- 项目专属陷阱 ----
 traps_extra: []         # 项目踩到的新陷阱（字符串数组），与插件 known-traps.md 一并粘给生成/修复代理

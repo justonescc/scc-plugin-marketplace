@@ -98,6 +98,19 @@
 | **全新机器没有全局 playwright** | `@playwright/test` 取 `npm view` latest 并下载浏览器（国内 `PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright`）；user 级 MCP 的 `npx playwright` 会自动拉 latest（npm ≥7 非交互不卡提示），与项目版本可能不一致 → `npm i -g playwright@<项目同版本>`（不装浏览器），或直接用 e2e_root 下的项目级 `.mcp.json` |
 | **`.env.e2e.local` 的值加引号 / 行内注释** | 读取器按 `=` 之后整行取值：`E2E_HEADLESS=1 # x` ≠ `1`；值不加引号、不写行内注释 |
 
+## 通用环境与数据层（跨项目实测，与业务无关）
+
+| 陷阱 | 修法 |
+|------|------|
+| **构建期 `.env` 被部署侧运行时配置覆盖**（如运行时 `config.js` 挂 `window.__ENV__`），按构建值断言 URL / 功能开关会错；前端资源域与 API 域可能不同 | 以目标环境**实际生效值**为准探测，不只读构建 env；mock route / 接口断言按实际 API 域匹配，不按资源域 |
+| **同一功能在不同环境因开关不同而 UI 分叉**（测试环境开启旧入口、生产关闭） | 按目标环境探测开关状态后写分叉用例，差异按 R2 回问用户，不按单环境写死断言 |
+| **验证码前后端开关不一致**：前端弹滑块/验证码，后端却关闭校验（或相反）；额外步骤若在点击「登录」之后才触发，放在 submit 之后会漏 | 决策树：① 探测后端校验开关 → 关闭时用 `page.route` 放行校验接口并返回该接口真实响应包装（注意可能是裸业务响应而非统一 `CommonResult`）；② 后端开启校验 → 做真实识别（滑块底图 + 拼块模板匹配缺口，按人手节奏拖动）；③ 弹窗式额外步骤放在 submit 前/后按实际触发点处理，登录 fixture 的 `extraLoginSteps()` 承接实现 |
+| **多租户登录只填租户名称**：后端按名称换取 tenantId，后续所有 API 带 `tenant-id` 头，storageState 另缓存 tenantId；切库 / 切租户时缓存与账号易不一致 | 按「按名称换 tenantId → 请求头携带 → storageState 缓存」链路核对；切库或切租户时连同登录态一起刷新，再跑 auth spec |
+| **登录页有「用户名 / 手机号」等多个 tab，隐藏 tab 的表单 DOM 仍在** | 输入框 / 按钮定位器加 `:visible` 只取当前可见那份，否则 strict mode violation |
+| **DB 状态列混合存储**：同一张表里有的状态列存 Integer 数字码、有的存 String 枚举名；DATE/DATETIME 以字符串返回 | 生成 DB 断言前先看对应 DO / 实体字段类型，不统一按枚举名或数字码；日期按字符串比较；DB 断言必须带 `tenant_id` + `deleted` 过滤 |
+| **i18n 默认语言由 localStorage / store 决定、不跟浏览器语言**，中文 placeholder / 文案在 Playwright 默认 `en-US` 下仍有效；`localStorage.clear()` 后 reload 也回到默认语言 | 中文定位器可直接用，无需强行设置 `locale: 'zh-CN'`；清空存储后断言文案按应用默认语言 |
+| **19 位 BIGINT 经 JS Number 丢精度**；mysql2 `execute` 会缓存首次绑定参数类型，`query` 与 `execute` 混用时同一 SQL 先数字后字符串会匹配 0 行；并发同秒写入的流水 / 余额链按业务时间排序会出现伪断点 | SQL 对 BIGINT 列用 `CAST(id AS CHAR)`；受控写统一用参数化 `query`（避免类型缓存）；并发同秒写入按雪花 / 自增 `id` 排序核对余额链 |
+
 ## 常用命令
 
 路径与包管理器按项目 config：`<PKG>`（npm → `npm exec --`，pnpm → `pnpm exec`，默认 pnpm）、`<e2e_root>`（默认 `.`）、`<test_dir>`（相对 e2e_root，默认 `tests/e2e`）。**所有命令在 e2e_root 下执行**。

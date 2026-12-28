@@ -201,6 +201,8 @@ Every plan (initial or incremental) must run **3 exploration rounds over the PRD
 4. **边界和空态对不对**: boundary values (min/max/0/excess decimals/inverted ranges), repeated void/registration, empty lists/filters/exports, no-flow/no-account display, batch limit rejection, temporary config and data-setup restoration.
 5. **完整流程**: at least one end-to-end case from business start to finish across roles/pages/APIs (R7④), not only existing records covering the tail action.
 
+**Environment / runtime divergence probe (mandatory)**: build-time `.env` may be overridden by deployment-time runtime config; feature switches can make the same UI differ across environments; verification codes depend on frontend/backend switch alignment; multi-tenant identity flows through name → tenantId → request header → storageState cache. Probe the **target environment's actual effective behavior** (not build-time values alone) before writing expected results, and surface conflicts per R2.
+
 Round 1 = five-class coverage diff (PRD ↔ existing cases ↔ code) and gap fill; Round 2 = locator and assertion authenticity (grep source; no self-justifying assertions; code-first conflicts asked per R2); Round 3 = dependency/order/API/seed/restoration and three-way document sync (cases == plan == xlsx, every ID in Coverage Matrix). Fix each round before starting the next. Planning is always fixed at 3 rounds; code generation/repair full-run rounds are configured by `E2E_RUN_ROUNDS` in `<e2e_root>/.env.e2e.local` (alongside `E2E_HEADLESS`, default 1, set 3 for three full runs).
 
 # Mandatory Global Principles (R1–R7 — plug-in level, apply even without project config rules_extra)
