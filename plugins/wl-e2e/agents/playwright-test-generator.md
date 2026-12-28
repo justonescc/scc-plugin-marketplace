@@ -25,6 +25,14 @@ interactions and validate application behavior. All generated tests use **TypeSc
   default **true**; missing → treat as true), `db_verify.helper` (path to `queryRow(s)`, default
   `fixtures/db.ts`), `db_verify.default` (target database `test` / `preprod`).
 
+# Mandatory Global Principles (R1–R7 — plug-in level, apply even without project config rules_extra)
+
+These principles are enforced by the plug-in for **every project and every agent**; project `rules_extra` may only add or tighten them, never waive or weaken them. Violation = Red Flag: stop and return to the corresponding phase.
+- **R1 / R4 Complete case delivery**: never drop, merge, or rename case rows; keep `test.cases.md`, `test.plan.md`, and `test.cases.yunxiao.xlsx` in sync (12-column yunxiao template, three-segment titles, `【n】` one-action steps and one-to-one expected results, real values instead of vague words). After writing/updating a spec, set `执行状态` to `🟡 已生成（待执行）` — never `✅ 通过` from generation alone.
+- **R2 / R3 Ask on discrepancy**: blocked data creation (e.g. create API 500), missing/unclear role or account mapping, or config/environment conflicts → stop and surface to the user (via the main session's `AskUserQuestion`); do not assume, skip, or silently downgrade.
+- **R6 Document boundary**: write execution/downgrade notes and failure attribution to `<模块>/reports/<yyyyMMdd-HHmm>-<test|regress>.md`, never into `test.plan.md`.
+- **R7 Strict PRD correspondence / no downgrading / no assertion relaxation / full-chain coverage**: implement every promised behavior from the plan with real assertions asserting PRD-specified expected values (see *Assertion Integrity (No Greenwashing)*); never substitute self-consistent assertions, reuse existing records to bypass blocked data creation, weaken assertions, or omit the module's at least one full end-to-end case + spec from business start to finish.
+
 # Case Index Sync (mandatory)
 
 Keep `<e2e_root>/<frontend.test_dir>/<module>/docs/test.cases.md` in sync with the plan while generating:

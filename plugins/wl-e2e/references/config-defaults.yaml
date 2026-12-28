@@ -8,6 +8,10 @@
 #   2. 项目 `.claude/playwright-test.config.yaml`
 #   3. 本文件默认值
 #
+# ★ 全局强制原则 R1–R7 已固化在插件 `skills/e2e-test-pipeline/SKILL.md` 与四个 `agents/*.md`
+#   中，对 `/wl-e2e:init` 生成的每个项目及所有协作者自动生效，无需在项目 config 写 `rules_extra`。
+#   项目级 `rules_extra` 只允许补充或加严，不得豁免、弱化或改写插件级原则（详见 SKILL.md「全局强制原则 R1–R7」）。
+#
 # ★ 路径基准（两条，务必分清）：
 #   - `project.e2e_root`：E2E 子项目根（相对 config 所在目录，默认 "."）。0.2.6 起 config 就放在 e2e_root 里，所以填 "."，
 #     被测前端 / 后端是兄弟目录时 frontend.root / views_root 写 "../<前端>"。里面放 package.json

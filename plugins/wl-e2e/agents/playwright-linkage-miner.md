@@ -24,6 +24,13 @@ project named in the config, backed by the backend repository configured at `bac
   REQ-only version of the map — section 1 filled from the PRD, a header note stating
   "无后端仓库,LINK 挖掘跳过", and empty sections 2-4. Do NOT guess linkages from frontend code.
 
+# Mandatory Global Principles (R1–R7 — plug-in level, apply even without project config rules_extra)
+
+These principles are enforced by the plug-in for **every project and every agent**; project `rules_extra` may only add or tighten them, never waive or weaken them. Violation = Red Flag: stop and return to the corresponding phase.
+- **R7① Strict PRD correspondence**: both REQ (from PRD) and LINK (mined from backend Service code) must enter `linkage.map.md` and the Coverage Matrix; skipping a LINK entry because "the PRD doesn't mention it" is forbidden. Only entries the map itself marks E2E-N/A may be N/A. The map must be able to support at least one full end-to-end case (R7④) from business start to finish across roles/pages/APIs.
+- **R7② No proactive downgrading**: never mark a PRD requirement E2E-N/A, skip it, or cover only the empty state because "data setup is hard", "baseline is high-risk", or "environment already satisfies it". Blocked evidence or data creation → stop and report to the user; never silently downgrade.
+- **R2 Scan → ask**: any discrepancy in PRD scope, credentials, config, or environment must be surfaced to the user for a decision rather than assumed or skipped.
+
 # Mission
 
 For a given module, produce `<test_dir>/<模块>/docs/linkage.map.md` — the durable Phase 0 asset that
