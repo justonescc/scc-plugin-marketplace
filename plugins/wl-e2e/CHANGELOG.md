@@ -2,6 +2,12 @@
 
 本插件遵循语义化版本：`MAJOR.MINOR.PATCH`。每个版本发布时打 tag `wl-e2e-v<version>`。
 
+## [1.2.5] — 2026-12-28（项目沉淀整体规则回灌 + 通用 xlsx 生成校验脚本）
+
+含 1.2.4 的 2026-12-28 累积补丁（R7、插件级全局强制原则、五类覆盖与固定三轮、`E2E_RUN_ROUNDS`）。升级版本号以便已安装 1.2.4 的同事触发插件缓存更新。
+
+- **项目沉淀回灌（整体规则层，仅跨项目通用规则；2026-12-28）**：从实际应用项目提炼并同步到插件——① 新增通用脚本 `skills/yunxiao-import-cases/scripts/gen_cases_xlsx.py`（从 `docs/test.cases.md` 生成 12 列 xlsx + 标题/步骤/目录全量校验，映射读项目 config 的 `yunxiao.case_dirs`，支持 `--check-only`），同步 `SKILL.md`、`yunxiao-import-cases/SKILL.md`、`config-defaults.yaml` / `config-schema.md`、`commands/init.md`（汇总提示按系统菜单补齐 `yunxiao.case_dirs`）；② 反空壳 / 断言密度自检（`expect` 数 ≥ 步骤数 − 1，禁枚举全集 `toContain` / truthy / void 丢弃）与受控 DB 造数纪律（授权闸门 + 库白名单 + 参数化写 + `afterEach`/`finally` 复原 + 基线防污染 + 前后差值断言），写入 `SKILL.md`、Generator、Healer；③ 多 project 执行范围纪律（显式 `--project` / `-g`，禁止根目录裸跑）；④ 补齐 R4 用例编写细则（前置排序与可识别值、一步一动作、角色与 API/DB 前缀、预期逐行与阻断三要素）；⑤ 环境/运行时差异探测与分叉规则（运行时配置覆盖、环境开关、验证码前后端决策树、多租户 tenantId 链路）；⑥ `known-traps.md` 新增「通用环境与数据层」节（隐藏 tab `:visible`、DB 混合状态列与日期字符串、i18n 默认语言、BIGINT `CAST AS CHAR` / mysql2 参数类型缓存 / 并发同秒按 id 排序）。项目专属页面映射、账号、库名与业务事实未入插件。
+
 ## [1.2.4] — 2026-12-22（增量轮次补两处：三方对照代码为主、既有用例三选一处置）
 
 来源：用户确认 1.2.2 的规则时指出两点期望——重新对比 PRD 应该是"检查最新 PRD **和代码逻辑（代码为主）**"再更新计划 / 用例；改了需求"可能要删了重建、也可能新增、也可能移除功能"。核对原文：第 1 步只写了"新旧 PRD 全文重读 + 对照 linkage.map.md"，「以源码为准」只在 Phase 1 Planner 的提示词要素里，**增量节没有明说三方对照、代码为主**；第 2 步只写了"变更就地改保留编号"，**没写什么时候该废弃旧编号另起新编号、功能移除怎么处理**。
@@ -17,7 +23,6 @@
 - 新增 R7「PRD 严格对应 + 禁止主动降级与断言放松 + 至少 1 条全链路用例」硬红线（起因：supplier-fee 模块主动标 LINK-06 为 E2E-N/A、造账单 API 500 后复用存量单据并放松为自证断言）。
 - 把项目级 `rules_extra` R1–R7 整合为**插件级全局强制原则**，写入 `e2e-test-pipeline/SKILL.md` 与四个 `agents/*.md`（Linkage Miner / Planner / Generator / Healer），并在 `config-defaults.yaml` 头部声明：对 `/wl-e2e:init` 初始化的所有项目自动生效，项目 config 的 `rules_extra` 只允许补充或加严，不得豁免、弱化或改写。
 - **轮次口径调整（用户裁决）**：计划阶段（探索 PRD + 代码）**固定 3 轮、不可配**，覆盖度升级为「五类」——功能能跑通 / 算得对 / 拦得住或不 / 边界和空态对不对 / 完整流程，逐轮修完再进下一轮；**代码执行与修复验证的全量轮次改为配置项 `E2E_RUN_ROUNDS`**（放在 `env-local-template.env` 中与 `E2E_HEADLESS` 同处的「可选：环境覆盖」段，默认 1，设 3 恢复三轮全量）。同步 `SKILL.md`（Overview、计划三轮检查、代码检查、执行验证、Common Mistakes、Red Flags、description）、`agents/playwright-test-planner.md`、`commands/init.md`、`references/env-local-template.env`。起因：supplier-fee 首轮按页面按钮只产出 38 条功能骨架用例，三轮全量 PRD+代码检查后补出 26 条计算口径 / 拦截 / 边界空态用例。
-- **项目沉淀回灌（整体规则层，仅跨项目通用规则；2026-12-28）**：从实际应用项目提炼并同步到插件——① 新增通用脚本 `skills/yunxiao-import-cases/scripts/gen_cases_xlsx.py`（从 `docs/test.cases.md` 生成 12 列 xlsx + 标题/步骤/目录全量校验，映射读项目 config 的 `yunxiao.case_dirs`，支持 `--check-only`），同步 `SKILL.md`、`yunxiao-import-cases/SKILL.md`、`config-defaults.yaml` / `config-schema.md`；② 反空壳 / 断言密度自检（`expect` 数 ≥ 步骤数 − 1，禁枚举全集 `toContain` / truthy / void 丢弃）与受控 DB 造数纪律（授权闸门 + 库白名单 + 参数化写 + `afterEach`/`finally` 复原 + 基线防污染 + 前后差值断言），写入 `SKILL.md`、Generator、Healer；③ 多 project 执行范围纪律（显式 `--project` / `-g`，禁止根目录裸跑）；④ 补齐 R4 用例编写细则（前置排序与可识别值、一步一动作、角色与 API/DB 前缀、预期逐行与阻断三要素）；⑤ 环境/运行时差异探测与分叉规则（运行时配置覆盖、环境开关、验证码前后端决策树、多租户 tenantId 链路）；⑥ `known-traps.md` 新增「通用环境与数据层」节（隐藏 tab `:visible`、DB 混合状态列与日期字符串、i18n 默认语言、BIGINT `CAST AS CHAR` / mysql2 参数类型缓存 / 并发同秒按 id 排序）。项目专属页面映射、账号、库名与业务事实未入插件。
 
 ## [1.2.3] — 2026-12-22（云效「目录」列机械规则：跟标题第一段走，跨页面进 `<模块>-跨模块`）
 
